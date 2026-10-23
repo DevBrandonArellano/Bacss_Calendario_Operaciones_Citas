@@ -35,7 +35,7 @@ docs/jenkins/CONFIGURACION.md                 Esta guía
 ## 4. Requisitos en la máquina de Jenkins (Windows)
 
 1. **Git** en el PATH (`git --version`).
-2. **Python 3.11+** en el PATH (`python --version`).
+2. **Python 3.11+**. Si el servicio de Jenkins no lo encuentra en el PATH, define la variable de entorno global `PYTHON_BIN` con la ruta completa (*Administrar Jenkins → System → Global properties → Environment variables*), por ejemplo `C:\Users\arebr\AppData\Local\Programs\Python\Python311\python.exe`.
 3. **Node.js 20+** en el PATH (`node --version`).
 4. **PostgreSQL 16 y Redis 7** accesibles en `localhost:5432` y `localhost:6379`, con usuario/base `operaciones_citas` (mismos valores que `.github/workflows/ci.yml`). La forma más fácil es levantarlos con Docker:
 
