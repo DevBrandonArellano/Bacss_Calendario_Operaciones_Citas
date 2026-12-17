@@ -133,6 +133,21 @@ describe("BookAppointmentPage (Nueva cita)", () => {
     });
   });
 
+  it("precarga el cliente recibido desde su historial y lo envía al guardar", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { id: "new-2" } });
+    renderWithApp(<BookAppointmentPage />, {
+      permissions: PERMISSIONS,
+      route: `/citas/nueva?date=${TODAY}&customer=c9&customerName=${encodeURIComponent("Rosa Díaz")}`,
+    });
+
+    expect((await screen.findAllByText("Rosa Díaz")).length).toBeGreaterThan(0);
+    await chooseService();
+    fireEvent.click(await screen.findByRole("button", { name: "10:15" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cita" }));
+
+    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith("/appointments/", expect.objectContaining({ customer_id: "c9" })));
+  });
+
   it("precarga fecha, hora y profesional recibidos desde la Agenda", async () => {
     renderWithApp(<BookAppointmentPage />, {
       permissions: PERMISSIONS,

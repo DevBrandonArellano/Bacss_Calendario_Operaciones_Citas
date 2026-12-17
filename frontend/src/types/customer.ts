@@ -1,3 +1,4 @@
+import type { Appointment } from "@/types/appointment";
 import type { Payment } from "@/types/payment";
 
 export type CustomerStatus = "active" | "inactive";
@@ -26,7 +27,8 @@ export interface CustomerHistory {
   full_name: string;
   status: CustomerStatus;
   registered_at: string;
-  appointments: unknown[];
+  /** Las más recientes primero, con tope (`HISTORY_APPOINTMENTS_LIMIT` en el backend). */
+  appointments: Appointment[];
   payments: Payment[];
   documents: unknown[];
   notes_log: unknown[];

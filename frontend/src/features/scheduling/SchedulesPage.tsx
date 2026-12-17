@@ -19,6 +19,7 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 const TAB_PARAM = "vista";
+const OWNER_PARAM = "de";
 
 async function loadDirectory() {
   const [branches, employees] = await Promise.all([
@@ -77,7 +78,7 @@ export function SchedulesPage() {
       <ResourceView state={directory} errorTitle="No se pudieron cargar sucursales y profesionales" onRetry={reload} skeletonClassName="h-96">
         {({ branches, employees }) =>
           tab === "semanal" ? (
-            <WeeklySchedulePanel branches={branches} employees={employees} canWrite={canWrite} />
+            <WeeklySchedulePanel branches={branches} employees={employees} canWrite={canWrite} initialOwnerKey={params.get(OWNER_PARAM)} />
           ) : (
             <BlocksPanel branches={branches} employees={employees} canWrite={canWrite} today={today} />
           )

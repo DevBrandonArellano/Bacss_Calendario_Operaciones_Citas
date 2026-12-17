@@ -9,7 +9,7 @@ import { formatDateEs, parseISODate, weekdayLabel } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { createBlock, deleteBlock, listAllBlocks } from "@/features/scheduling/api";
 import { BlockDialog } from "@/features/scheduling/BlockDialog";
-import { ConfirmDeleteDialog } from "@/features/scheduling/ConfirmDeleteDialog";
+import { ConfirmActionDialog } from "@/components/ui/ConfirmActionDialog";
 import { BLOCK_REASON_LABELS, blockScopeLabel, isFullDay, shortTime } from "@/features/scheduling/schedulingRules";
 import type { Branch } from "@/types/branch";
 import type { AvailabilityBlock, AvailabilityBlockInput } from "@/types/schedule";
@@ -120,7 +120,7 @@ export function BlocksPanel({ branches, employees, canWrite, today }: BlocksPane
         />
       )}
       {toDelete && (
-        <ConfirmDeleteDialog
+        <ConfirmActionDialog
           title="Eliminar bloqueo"
           message={`Se eliminará el bloqueo «${BLOCK_REASON_LABELS[toDelete.reason]}» de ${blockScopeLabel(toDelete, branches, employees)} (${describeDate(toDelete)}). Esos horarios volverán a ofrecerse para reservar.`}
           busy={busy}

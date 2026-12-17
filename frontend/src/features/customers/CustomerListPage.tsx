@@ -1,171 +1,221 @@
-import { useCallback, useEffect, useState } from "react";
+import { History, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { ConfirmActionDialog } from "@/components/ui/ConfirmActionDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { ActiveBadge, Table, Td, Th, Tr } from "@/components/ui/Table";
+import { useAuth } from "@/features/auth/useAuth";
 import { deleteCustomer, listCustomers } from "@/features/customers/api";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { errorMessage } from "@/lib/errors";
 import type { Customer } from "@/types/customer";
 
-const PAGE_SIZE_ORDERINGS = [
+const ORDERINGS = [
   { value: "last_name", label: "Apellido (A-Z)" },
   { value: "-last_name", label: "Apellido (Z-A)" },
   { value: "-registered_at", label: "Más recientes primero" },
 ];
 
 export function CustomerListPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [count, setCount] = useState(0);
+  const { can } = useAuth();
+  const canWrite = can("customers:write");
+
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [ordering, setOrdering] = useState("last_name");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Customer | null>(null);
+  const search = useDebouncedValue(query.trim());
 
-  const fetchCustomers = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await listCustomers({
+  const loader = useCallback(
+    () =>
+      listCustomers({
         page,
-        ordering: query ? undefined : ordering,
+        // La búsqueda ordena por relevancia; el orden elegido aplica al listado normal.
+        ordering: search ? undefined : ordering,
         status: status || undefined,
-        q: query || undefined,
-      });
-      setCustomers(data.results);
-      setCount(data.count);
-    } catch {
-      setError("No se pudo cargar la lista de clientes.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, ordering, status, query]);
+        q: search || undefined,
+      }),
+    [page, ordering, status, search]
+  );
+  const [state, reload] = useAsyncResource(loader);
 
-  useEffect(() => {
-    fetchCustomers();
-  }, [fetchCustomers]);
+  const [toDelete, setToDelete] = useState<Customer | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  async function handleConfirmDelete() {
-    if (!pendingDelete) return;
+  async function confirmDelete() {
+    if (!toDelete) return;
+    setBusy(true);
+    setDeleteError(null);
     try {
-      await deleteCustomer(pendingDelete.id);
-      setPendingDelete(null);
-      await fetchCustomers();
-    } catch {
-      setError("No se pudo eliminar el cliente.");
-      setPendingDelete(null);
+      await deleteCustomer(toDelete.id);
+      setToDelete(null);
+      reload();
+    } catch (error) {
+      setDeleteError(errorMessage(error, "No se pudo eliminar el cliente."));
+    } finally {
+      setBusy(false);
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(count / 20));
+  const filtered = Boolean(search || status);
 
   return (
-    <div>
-      <div className="toolbar">
-        <h1>Clientes</h1>
-        <Link to="/clientes/nuevo">
-          <button type="button">Nuevo cliente</button>
-        </Link>
+    <>
+      <PageHeader
+        title="Clientes"
+        description="Las personas que atiendes, con sus datos de contacto y su historial."
+        actions={
+          canWrite && (
+            <Link to="/clientes/nuevo" className={buttonStyles({ variant: "primary" })}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nuevo cliente
+            </Link>
+          )
+        }
+      />
+
+      <div className="mb-4 grid gap-4 md:grid-cols-[2fr_1fr_1fr]">
+        <Field label="Buscar" hint="Nombre, documento, teléfono o email.">
+          {(control) => (
+            <input
+              {...control}
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setPage(1);
+                setQuery(event.target.value);
+              }}
+            />
+          )}
+        </Field>
+        <Field label="Estado">
+          {(control) => (
+            <select
+              {...control}
+              value={status}
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value);
+              }}
+            >
+              <option value="">Todos</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Ordenar por">
+          {(control) => (
+            <select
+              {...control}
+              value={ordering}
+              disabled={Boolean(search)}
+              onChange={(event) => {
+                setPage(1);
+                setOrdering(event.target.value);
+              }}
+            >
+              {ORDERINGS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       </div>
 
-      <div className="toolbar">
-        <input
-          type="search"
-          placeholder="Buscar por nombre, documento, teléfono o email"
-          value={query}
-          onChange={(e) => {
-            setPage(1);
-            setQuery(e.target.value);
-          }}
-          aria-label="Buscar clientes"
-        />
-        <select
-          value={status}
-          onChange={(e) => {
-            setPage(1);
-            setStatus(e.target.value);
-          }}
-          aria-label="Filtrar por estado"
-        >
-          <option value="">Todos los estados</option>
-          <option value="active">Activo</option>
-          <option value="inactive">Inactivo</option>
-        </select>
-        <select
-          value={ordering}
-          onChange={(e) => setOrdering(e.target.value)}
-          disabled={Boolean(query)}
-          aria-label="Ordenar por"
-        >
-          {PAGE_SIZE_ORDERINGS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ResourceView state={state} errorTitle="No se pudo cargar la lista de clientes" onRetry={reload} skeletonClassName="h-80">
+        {(data) =>
+          data.results.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title={filtered ? "Ningún cliente coincide con la búsqueda" : "Aún no hay clientes"}
+              description={filtered ? "Prueba con otro dato o quita el filtro de estado." : "Registra a tu primer cliente para poder agendarle citas."}
+            />
+          ) : (
+            <>
+              <Table caption="Clientes">
+                <thead>
+                  <tr>
+                    <Th>Cliente</Th>
+                    <Th>Contacto</Th>
+                    <Th>Estado</Th>
+                    <Th className="text-right">Acciones</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.results.map((customer) => (
+                    <Tr key={customer.id}>
+                      <Td>
+                        <p className="m-0 font-semibold">{customer.full_name}</p>
+                        <p className="m-0 text-muted">{customer.document_number ? `${customer.document_type || "Doc."} ${customer.document_number}` : "Sin documento"}</p>
+                      </Td>
+                      <Td>
+                        <p className="m-0">{customer.phone || "—"}</p>
+                        {customer.email && <p className="m-0 break-all text-muted">{customer.email}</p>}
+                      </Td>
+                      <Td>
+                        <ActiveBadge active={customer.status === "active"} />
+                      </Td>
+                      <Td>
+                        <div className="flex justify-end gap-1">
+                          <Link
+                            to={`/clientes/${customer.id}/historial`}
+                            className={buttonStyles({ variant: "ghost", size: "sm" })}
+                            aria-label={`Historial de ${customer.full_name}`}
+                          >
+                            <History className="size-4" aria-hidden="true" />
+                            <span className="hidden lg:inline">Historial</span>
+                          </Link>
+                          {canWrite && (
+                            <>
+                              <Link
+                                to={`/clientes/${customer.id}/editar`}
+                                className={buttonStyles({ variant: "ghost", size: "sm" })}
+                                aria-label={`Editar ${customer.full_name}`}
+                              >
+                                <Pencil className="size-4" aria-hidden="true" />
+                              </Link>
+                              <Button variant="ghost" size="sm" aria-label={`Eliminar ${customer.full_name}`} onClick={() => setToDelete(customer)}>
+                                <Trash2 className="size-4" aria-hidden="true" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </Table>
+              <Pagination page={page} count={data.count} onPageChange={setPage} itemsLabel="clientes" />
+            </>
+          )
+        }
+      </ResourceView>
 
-      {error && <p className="form-error">{error}</p>}
-      {loading && <p>Cargando...</p>}
-
-      {!loading && customers.length === 0 && <p>No se encontraron clientes.</p>}
-
-      {!loading && customers.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Documento</th>
-              <th>Teléfono</th>
-              <th>Email</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {customers.map((customer) => (
-              <tr key={customer.id}>
-                <td>{customer.full_name}</td>
-                <td>{customer.document_number || "—"}</td>
-                <td>{customer.phone || "—"}</td>
-                <td>{customer.email || "—"}</td>
-                <td>{customer.status === "active" ? "Activo" : "Inactivo"}</td>
-                <td>
-                  <Link to={`/clientes/${customer.id}/historial`}>Historial</Link>{" "}
-                  <Link to={`/clientes/${customer.id}/editar`}>Editar</Link>{" "}
-                  <button type="button" onClick={() => setPendingDelete(customer)}>
-                    Eliminar
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {!query && (
-        <div className="pagination">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Anterior
-          </button>
-          <span>
-            Página {page} de {totalPages}
-          </span>
-          <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Siguiente
-          </button>
-        </div>
-      )}
-
-      {pendingDelete && (
-        <ConfirmDialog
+      {toDelete && (
+        <ConfirmActionDialog
           title="Eliminar cliente"
-          message={`¿Seguro que deseas eliminar a ${pendingDelete.full_name}? Esta acción no se puede deshacer.`}
-          confirmLabel="Eliminar"
-          onConfirm={handleConfirmDelete}
-          onCancel={() => setPendingDelete(null)}
+          message={`Se eliminará a ${toDelete.full_name}. Si ya tiene citas o pagos no se podrá eliminar; en ese caso márcalo como inactivo desde «Editar».`}
+          busy={busy}
+          error={deleteError}
+          onConfirm={() => void confirmDelete()}
+          onClose={() => {
+            setToDelete(null);
+            setDeleteError(null);
+          }}
         />
       )}
-    </div>
+    </>
   );
 }

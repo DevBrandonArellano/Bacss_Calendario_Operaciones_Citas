@@ -45,7 +45,7 @@ export function BookingSummary({
   onCancel,
 }: BookingSummaryProps) {
   return (
-    <Card className="flex flex-col gap-5 lg:sticky lg:top-24">
+    <Card className="flex flex-col gap-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
       <h2 className="m-0 text-base font-semibold text-ink">Resumen de la cita</h2>
       <dl className="m-0 grid gap-4">
         <Row label="Cliente">{customerLabel ?? PENDING}</Row>

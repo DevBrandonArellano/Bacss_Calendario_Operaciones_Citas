@@ -256,7 +256,7 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [x] Nueva cita por grupos con horarios ocupados identificados, precarga desde la Agenda, conflicto 409 y anti-doble envío
 - [x] Cancelar y reprogramar con confirmación y resumen; edición de notas
 - [x] Pruebas: pytest 346, vitest 263, axe 0 violaciones (8 pantallas × 2 temas), E2E 17/17 contra el backend real
-- [ ] Migrar al nuevo sistema el resto de pantallas (clientes, servicios, profesionales, pagos, notificaciones, reportes, módulos)
+- [ ] Migrar al nuevo sistema el resto de pantallas — *parcial (2026-12-17): migradas clientes (lista, formulario, historial), servicios y profesionales; faltan pagos, notificaciones, reportes y módulos*
 - [x] Pantalla para configurar horarios laborales, descansos y bloqueos (`/horarios`, 2026-12-17): horario semanal por sucursal o profesional con descansos, bloqueos de hoy en adelante, aviso de profesionales sin horario, edición solo con `scheduling:write`. Backend: filtros por sucursal/profesional/día/fecha, rechazo de tramos solapados (regla en `apps/scheduling/services.py`). pytest 360, vitest 288, verificado en navegador contra el backend real
 - [ ] Automatizar axe y el recorrido E2E en el CI (Playwright)
 - [ ] Medir Lighthouse y Core Web Vitals sobre el despliegue real

@@ -10,7 +10,7 @@ import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { errorMessage } from "@/lib/errors";
 import { pluralize } from "@/lib/format";
 import { createSchedule, deleteSchedule, listAllSchedules, updateSchedule } from "@/features/scheduling/api";
-import { ConfirmDeleteDialog } from "@/features/scheduling/ConfirmDeleteDialog";
+import { ConfirmActionDialog } from "@/components/ui/ConfirmActionDialog";
 import { ScheduleSlotDialog, type SlotFormValues } from "@/features/scheduling/ScheduleSlotDialog";
 import {
   employeesWithoutSchedule,
@@ -31,13 +31,15 @@ interface WeeklySchedulePanelProps {
   branches: Branch[];
   employees: Employee[];
   canWrite: boolean;
+  /** Dueño preseleccionado (p. ej. desde «Horario» en Profesionales): `employee:<id>` o `branch:<id>`. */
+  initialOwnerKey?: string | null;
 }
 
 type EditorState = { mode: "create"; initial: SlotFormValues } | { mode: "edit"; schedule: Schedule; initial: SlotFormValues };
 
 const NEW_SLOT: SlotFormValues = { weekday: 0, start: "09:00", end: "17:00", isBreak: false };
 
-export function WeeklySchedulePanel({ branches, employees, canWrite }: WeeklySchedulePanelProps) {
+export function WeeklySchedulePanel({ branches, employees, canWrite, initialOwnerKey }: WeeklySchedulePanelProps) {
   const loader = useCallback(() => listAllSchedules(), []);
   const [state, reload] = useAsyncResource(loader);
 
@@ -46,7 +48,13 @@ export function WeeklySchedulePanel({ branches, employees, canWrite }: WeeklySch
     : employees[0]
       ? { kind: "employee", id: employees[0].id }
       : null;
-  const [selectedKey, setSelectedKey] = useState(defaultOwner ? ownerKey(defaultOwner) : "");
+  const [selectedKey, setSelectedKey] = useState(() => {
+    const requested = initialOwnerKey ? ownerFromKey(initialOwnerKey) : null;
+    // Solo se acepta un dueño que exista en las listas (un enlace viejo no deja el selector vacío).
+    const pool = requested?.kind === "branch" ? branches : employees;
+    if (requested && pool.some((item) => item.id === requested.id)) return ownerKey(requested);
+    return defaultOwner ? ownerKey(defaultOwner) : "";
+  });
   const owner = ownerFromKey(selectedKey);
   const ownerName = useMemo(() => {
     if (!owner) return "";
@@ -209,7 +217,7 @@ export function WeeklySchedulePanel({ branches, employees, canWrite }: WeeklySch
         />
       )}
       {toDelete && (
-        <ConfirmDeleteDialog
+        <ConfirmActionDialog
           title="Eliminar tramo"
           message={`Se eliminará el ${toDelete.is_break ? "descanso" : "horario"} del ${WEEKDAYS[toDelete.weekday].toLowerCase()} de ${shortTime(toDelete.start_time)} a ${shortTime(toDelete.end_time)}. Las citas ya agendadas no se modifican.`}
           busy={busy}

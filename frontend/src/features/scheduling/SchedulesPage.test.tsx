@@ -99,6 +99,19 @@ describe("SchedulesPage · horario semanal", () => {
     expect(await screen.findByRole("region", { name: "Horario semanal de Sucursal Norte" })).toBeInTheDocument();
   });
 
+  it("preselecciona el profesional del enlace «Horario» (?de=employee:<id>)", async () => {
+    renderWithApp(<SchedulesPage />, { route: "/horarios?de=employee:e1", permissions: WRITE });
+
+    const week = await screen.findByRole("region", { name: "Horario semanal de Ana Prof" });
+    expect(within(week).getByText("10:00 – 18:00")).toBeInTheDocument();
+  });
+
+  it("ignora un enlace a un profesional que no existe", async () => {
+    renderWithApp(<SchedulesPage />, { route: "/horarios?de=employee:zz", permissions: WRITE });
+
+    expect(await screen.findByRole("region", { name: /Horario semanal de la sucursal Norte/ })).toBeInTheDocument();
+  });
+
   it("avisa qué profesionales no recibirán citas por no tener horario y permite ir a su horario", async () => {
     renderWithApp(<SchedulesPage />, { route: "/horarios", permissions: WRITE });
 

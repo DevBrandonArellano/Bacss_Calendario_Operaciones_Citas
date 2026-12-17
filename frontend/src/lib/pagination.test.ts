@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fetchAllPages } from "@/lib/pagination";
+import { fetchAllPages, totalPages } from "@/lib/pagination";
 import type { Paginated } from "@/types/api";
 
 function pageOf(items: number[], count: number, hasNext: boolean): Paginated<number> {
@@ -40,5 +40,14 @@ describe("fetchAllPages", () => {
       .mockResolvedValueOnce(pageOf([1], 2, true))
       .mockRejectedValueOnce(new Error("red"));
     await expect(fetchAllPages(fetchPage)).rejects.toThrow("red");
+  });
+});
+
+describe("totalPages", () => {
+  it("al menos 1 página y redondea hacia arriba", () => {
+    expect(totalPages(0)).toBe(1);
+    expect(totalPages(20)).toBe(1);
+    expect(totalPages(21)).toBe(2);
+    expect(totalPages(5, 2)).toBe(3);
   });
 });

@@ -57,7 +57,12 @@ export function BookAppointmentPage() {
 
   // Valores precargados desde la Agenda (clic en un hueco libre) o desde otras pantallas.
   const [prefillTime, setPrefillTime] = useState(searchParams.get("time") ?? "");
-  const [customer, setCustomer] = useState<PickedCustomer | null>(null);
+  const [customer, setCustomer] = useState<PickedCustomer | null>(() => {
+    // Desde el historial de un cliente: el backend vuelve a validar que el cliente exista y sea de la empresa.
+    const id = searchParams.get("customer");
+    const label = searchParams.get("customerName");
+    return id && label ? { id, label } : null;
+  });
   const [branchId, setBranchId] = useState("");
   const [serviceId, setServiceId] = useState(searchParams.get("service") ?? "");
   const [employeeId, setEmployeeId] = useState(searchParams.get("employee") ?? ANY_EMPLOYEE);

@@ -24,6 +24,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Added
 
+- **Clientes, Servicios y Profesionales con el nuevo diseño:** tablas legibles en claro y oscuro, búsqueda de clientes que espera a que termines de escribir, filtros, paginación con total, estados vacíos y de error, y acciones según tus permisos (quien solo puede consultar ya no ve botones de editar o eliminar).
+- **Historial del cliente con sus citas** (las 50 más recientes, con servicio, profesional y estado) y botón **«Nueva cita»** que abre la reserva con el cliente ya elegido.
+- **Profesionales:** ahora se puede elegir su sucursal desde la app, y un acceso directo «Horario» abre su horario en la pantalla de Horarios.
+- **Servicios:** ahora se puede elegir en qué sucursales se ofrece cada servicio (sin marcar ninguna, en todas).
 - **Pantalla de Horarios** (`/horarios`, menú Configuración): la administración y la recepción ya pueden definir sin entrar al admin el horario semanal de cada sucursal y de cada profesional, con sus descansos, y registrar bloqueos por fecha (vacaciones, feriados, ausencias, bloqueos manuales) para toda la empresa, una sucursal o un profesional. Avisa qué profesionales no recibirán citas por no tener horario propio. Los profesionales la ven en modo consulta.
 - **Validación de horarios:** el sistema rechaza dos tramos del mismo tipo que se crucen el mismo día para la misma sucursal o profesional (antes se aceptaban y la agenda podía ofrecer huecos duplicados), con un mensaje claro de qué pasó.
 - **Dashboard rediseñado:** elige el período (hoy, 7 o 30 días, este mes) y compáralo con el anterior; indicadores con variación solo cuando existe una base real de comparación, gráficos de citas e ingresos con detalle al pasar el ratón o con el teclado, servicios más solicitados con porcentaje, próximas citas y accesos rápidos según tus permisos.
@@ -41,6 +45,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Fixed
 
+- **Eliminar un profesional, servicio o cliente con citas daba un error inesperado (500).** Ahora el sistema responde que no se puede eliminar porque tiene registros asociados y sugiere desactivarlo; el registro y su historial se conservan.
+- **El historial del cliente nunca mostraba sus citas** (la API devolvía siempre una lista vacía, pendiente desde la Fase 3).
+- **Formulario de profesional:** solo ofrecía los primeros 20 servicios para asignar; ahora ofrece todos.
+- **Nueva cita:** en ventanas de poca altura el botón «Guardar cita» del resumen lateral podía quedar fuera de la pantalla.
 - **Agenda:** mostraba solo las primeras 20 citas del período (una semana o un mes con más citas quedaba incompleto) y resolvía el nombre de clientes y servicios con una sola página de resultados, por lo que podían aparecer identificadores en lugar de nombres.
 - **Agenda:** ofrecía «Reprogramar» en citas pendientes, acción que el sistema rechaza; ahora solo se ofrece cuando es válida.
 - **Dashboard:** «citas de hoy» usaba la fecha del servidor, de modo que por la noche (hora de Ecuador) mostraba el día siguiente; ahora usa la zona horaria de la empresa.

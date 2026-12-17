@@ -77,7 +77,7 @@ El color nunca es la única señal: cada estado también lleva icono y texto. El
 
 ## Migración
 
-Convivencia deliberada: el CSS legado de las pantallas aún no migradas está en `@layer components`, de menor prioridad que las utilidades de Tailwind. **Migradas:** login, layout/navegación, **Dashboard, Agenda (Día, Semana, Mes, Por profesional, Lista), Nueva cita**, páginas públicas. **Pendientes:** clientes, servicios, profesionales, pagos, notificaciones, reportes y los módulos taller, laboratorio, tienda y legal (siguen con estilos globales coherentes pero sin componentes `ui/`). Al migrar una pantalla, borrar del CSS legado las clases que deje de usar.
+Convivencia deliberada: el CSS legado de las pantallas aún no migradas está en `@layer components`, de menor prioridad que las utilidades de Tailwind. **Migradas:** login, layout/navegación, **Dashboard, Agenda (Día, Semana, Mes, Por profesional, Lista), Nueva cita**, páginas públicas. **También migradas (2026-12-17):** Horarios, clientes (lista, formulario, historial), servicios y profesionales, con los componentes `ui/Table` (`Table`, `Th`, `Td`, `Tr`, `ActiveBadge`), `ui/Pagination` y `ui/ConfirmActionDialog`; se eliminó el `ConfirmDialog` legado y sus estilos `.modal`. **Pendientes:** pagos, notificaciones, reportes y los módulos taller, laboratorio, tienda y legal (siguen con estilos globales coherentes pero sin componentes `ui/`). Al migrar una pantalla, borrar del CSS legado las clases que deje de usar.
 
 ## Verificación
 

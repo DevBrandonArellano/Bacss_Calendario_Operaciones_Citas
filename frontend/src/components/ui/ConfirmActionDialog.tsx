@@ -1,17 +1,33 @@
+import type { ReactNode } from "react";
+
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 
-interface ConfirmDeleteDialogProps {
+interface ConfirmActionDialogProps {
   title: string;
-  message: string;
+  message: ReactNode;
   busy: boolean;
   error: string | null;
   onConfirm: () => void;
   onClose: () => void;
+  confirmLabel?: string;
+  busyLabel?: string;
 }
 
-/** Confirmación antes de una acción destructiva (heurística de prevención de errores). */
-export function ConfirmDeleteDialog({ title, message, busy, error, onConfirm, onClose }: ConfirmDeleteDialogProps) {
+/**
+ * Confirmación antes de una acción destructiva (heurística de prevención de errores). Muestra el
+ * error del servidor dentro del mismo diálogo, para que el usuario vea qué pasó y pueda decidir.
+ */
+export function ConfirmActionDialog({
+  title,
+  message,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+  confirmLabel = "Eliminar",
+  busyLabel = "Eliminando...",
+}: ConfirmActionDialogProps) {
   return (
     <Dialog
       title={title}
@@ -22,7 +38,7 @@ export function ConfirmDeleteDialog({ title, message, busy, error, onConfirm, on
             Cancelar
           </Button>
           <Button variant="danger" onClick={onConfirm} disabled={busy}>
-            {busy ? "Eliminando..." : "Eliminar"}
+            {busy ? busyLabel : confirmLabel}
           </Button>
         </>
       }
