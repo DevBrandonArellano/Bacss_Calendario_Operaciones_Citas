@@ -5,12 +5,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.users.models import Permission, Role, User
 from apps.users.serializers import RoleSerializer, UserCreateSerializer, UserSerializer
 from core.permissions import HasPermission
 
 
-class UserViewSet(ModelViewSet):
+class UserViewSet(AuditedModelMixin, ModelViewSet):
     def get_serializer_class(self):
         if self.action == "create":
             return UserCreateSerializer

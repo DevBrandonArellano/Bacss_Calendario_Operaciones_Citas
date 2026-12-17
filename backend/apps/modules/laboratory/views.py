@@ -5,6 +5,7 @@ from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveMode
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.modules.laboratory.models import LabOrder, LabResult, LabTest, Patient, Sample
 from apps.modules.laboratory.serializers import (
     CollectSampleSerializer,
@@ -33,7 +34,7 @@ from core.permissions import HasPermission, ModuleActiveRequired
 MODULE_CODE = "laboratory"
 
 
-class PatientViewSet(ModelViewSet):
+class PatientViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = PatientSerializer
     queryset = Patient.objects.all()
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]

@@ -13,6 +13,7 @@ import {
   Package,
   Scale,
   Search,
+  ShieldCheck,
   ShoppingBag,
   UserCog,
   Users,
@@ -23,6 +24,8 @@ export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** Si se indica, la entrada solo aparece a quien tenga ese permiso (el backend lo exige igual). */
+  permission?: string;
 }
 
 export interface NavSection {
@@ -47,6 +50,7 @@ export const CORE_SECTIONS: NavSection[] = [
       { to: "/servicios", label: "Servicios", icon: Briefcase },
       { to: "/profesionales", label: "Profesionales", icon: UserCog },
       { to: "/horarios", label: "Horarios", icon: Clock },
+      { to: "/auditoria", label: "Auditoría", icon: ShieldCheck, permission: "audit:read" },
     ],
   },
 ];
@@ -96,6 +100,13 @@ export const UTILITY_SECTION: NavSection = {
     { to: "/buscar", label: "Buscar", icon: Search },
   ],
 };
+
+/** Quita las entradas sin permiso y las secciones que quedan vacías. */
+export function visibleSections(sections: NavSection[], can: (permission: string) => boolean): NavSection[] {
+  return sections
+    .map((section) => ({ ...section, items: section.items.filter((item) => !item.permission || can(item.permission)) }))
+    .filter((section) => section.items.length > 0);
+}
 
 /** Títulos de pantallas que no están en el menú (formularios, detalles). */
 const EXTRA_PAGE_TITLES: Record<string, string> = {

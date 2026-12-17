@@ -5,6 +5,7 @@ from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveMode
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.modules.moto.models import Motorcycle, VehicleHistory, WorkOrder
 from apps.modules.moto.serializers import (
     AddWorkOrderItemSerializer,
@@ -27,7 +28,7 @@ from core.permissions import HasPermission, ModuleActiveRequired
 MODULE_CODE = "moto"
 
 
-class MotorcycleViewSet(ModelViewSet):
+class MotorcycleViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = MotorcycleSerializer
     queryset = Motorcycle.objects.select_related("customer")
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]

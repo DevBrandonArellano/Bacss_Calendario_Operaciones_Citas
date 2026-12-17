@@ -1,11 +1,12 @@
 from rest_framework.viewsets import ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.branches.models import Branch
 from apps.branches.serializers import BranchSerializer
 from core.permissions import HasPermission
 
 
-class BranchViewSet(ModelViewSet):
+class BranchViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = BranchSerializer
     queryset = Branch.objects.all()
 

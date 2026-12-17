@@ -9,6 +9,7 @@ from core.context import get_current_organization_id, is_tenant_scope_bypassed
 
 class AuditAction(models.TextChoices):
     LOGIN = "login", "Inicio de sesión"
+    LOGIN_FAILED = "login_failed", "Inicio de sesión fallido"
     LOGOUT = "logout", "Cierre de sesión"
     CREATE = "create", "Creación"
     READ = "read", "Lectura"
@@ -16,6 +17,7 @@ class AuditAction(models.TextChoices):
     DELETE = "delete", "Eliminación"
     DOWNLOAD = "download", "Descarga"
     PERMISSION_CHANGE = "permission_change", "Cambio de permisos"
+    EXPORT = "export", "Exportación"
 
 
 class ImmutableQuerySet(models.QuerySet):
@@ -84,6 +86,9 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=30, choices=AuditAction.choices)
     entity_type = models.CharField(max_length=100)
     entity_id = models.CharField(max_length=64, blank=True)
+    # Nombre legible al momento del evento («María Pérez», «CAM-001»): sigue siendo útil
+    # aunque el registro se renombre o se elimine después.
+    entity_label = models.CharField(max_length=200, blank=True)
     changes = models.JSONField(default=dict, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     correlation_id = models.CharField(max_length=64, blank=True)

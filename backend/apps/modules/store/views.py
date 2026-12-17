@@ -5,6 +5,7 @@ from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveMode
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.modules.store.models import Inventory, Order, Product, ProductLaunch, ProductVariant
 from apps.modules.store.serializers import (
     CreateOrderSerializer,
@@ -26,7 +27,7 @@ from core.permissions import HasPermission, ModuleActiveRequired
 MODULE_CODE = "store"
 
 
-class ModuleScopedViewSet(ModelViewSet):
+class ModuleScopedViewSet(AuditedModelMixin, ModelViewSet):
     """Vistas CRUD simples del módulo: mismo criterio de permisos en todas
     (`store:write` para mutar, `store:read` para leer), como `Motorcycle`
     en Fase 8."""

@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Brand } from "@/components/Brand";
 import { SidebarNav } from "@/components/SidebarNav";
 import { TopBar } from "@/components/TopBar";
-import { CORE_SECTIONS, MODULE_SECTIONS, UTILITY_SECTION } from "@/components/navigation";
+import { CORE_SECTIONS, MODULE_SECTIONS, UTILITY_SECTION, visibleSections } from "@/components/navigation";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/features/auth/useAuth";
 import { useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
@@ -19,7 +19,7 @@ const SIDEBAR_ID = "app-sidebar";
  * py-8 = 32) en vez de valores arbitrarios.
  */
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { logout, hasModule, modulesLoaded } = useAuth();
+  const { logout, hasModule, modulesLoaded, can } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
@@ -70,7 +70,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
 
         <SidebarNav
-          sections={[...CORE_SECTIONS, ...activeModuleSections, UTILITY_SECTION]}
+          sections={visibleSections([...CORE_SECTIONS, ...activeModuleSections, UTILITY_SECTION], can)}
           collapsed={collapsed}
           onNavigate={() => setMenuOpen(false)}
         />

@@ -65,3 +65,12 @@ Todo defecto encontrado (en desarrollo, revisión o en la auditoría de Fase 13)
 - **Pendiente:** axe sobre estas pantallas y medir la cobertura del frontend (`@vitest/coverage-v8` no está instalado).
 - **Escalado por pantalla (2026-12-17):** pruebas unitarias de `pxToRem` y `layoutScale`; verificación en navegador en iPad (vertical y horizontal), MacBook Air, iMac 2560 y TV 4K 3840×2160 (alineación cita/hora en la Agenda, sin desplazamiento horizontal). La emulación de puntero táctil no se probó en un iPad real.
 - **Manejo de errores (2026-12-17):** `tests/test_error_handling.py` cubre el catálogo completo, el SKU duplicado (409, antes 500), la ruta inexistente en JSON, el token inválido sin jerga, el JSON roto, la validación con mensaje por campo, la transición con nombres legibles y el 429 con `Retry-After`. En frontend, `errors.test.ts` (red, 5xx sin formato, código de soporte), `ResourceView.test.tsx` (403 explicado) y `ErrorBoundary.test.tsx`. Verificado también con curl contra el backend en ejecución.
+- **Control de auditoría (2026-12-17):** `apps/audit/tests/test_audit_control.py` cubre:
+  - auditoría de alta, cambio y baja con antes/después;
+  - que guardar sin cambios no genere registro y que una baja rechazada no cuente como eliminación;
+  - que no se guarden secretos;
+  - el inicio de sesión fallido, con cuenta real y como evento de plataforma;
+  - los filtros (acción, tipo, usuario, fechas, código de soporte), el permiso requerido y las opciones de filtro por empresa;
+  - el CSV filtrado, con su propia auditoría.
+
+  En el frontend: `auditLabels.test.ts`, `AuditPage.test.tsx` (tabla, filtros, enlace por URL, exportación, estado vacío) y `navigation.test.ts` (menú según permisos). Se verificó en el navegador con la cuenta demo de Motors.

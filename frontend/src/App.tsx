@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 
 import { BookAppointmentPage } from "@/features/appointments/BookAppointmentPage";
 import { CalendarPage } from "@/features/appointments/CalendarPage";
+import { AuditPage } from "@/features/audit/AuditPage";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { CustomerFormPage } from "@/features/customers/CustomerFormPage";
@@ -107,6 +108,7 @@ export function App() {
 
           <Route path="/notificaciones" element={<NotificationsPage />} />
           <Route path="/pagos" element={<PaymentsPage />} />
+          <Route path="/auditoria" element={<AuditPage />} />
 
           <Route element={<ModuleLayout moduleCode="moto" />}>
             <Route path="/motos" element={<MotorcycleListPage />} />

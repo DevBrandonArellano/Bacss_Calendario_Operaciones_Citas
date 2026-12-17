@@ -24,6 +24,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Added
 
+- **Control de auditoría:**
+  - Pantalla **Auditoría** (menú Configuración, permiso `audit:read`). Filtros por fechas, usuario, acción, tipo de registro y código de soporte; exportación CSV que también queda registrada.
+  - Ahora se auditan las altas, cambios y bajas de clientes, servicios, profesionales, horarios, bloqueos, sucursales, usuarios, empresa, pacientes, motos, productos, audiencias y tareas. Cada cambio guarda el antes y el después, sin contraseñas ni tokens.
+  - También se registran los cambios de permisos, los **intentos fallidos de inicio de sesión** y los restablecimientos de contraseña.
+  - Migración `audit/0003`: campo `entity_label` y acciones `login_failed` y `export`.
 - **Códigos de error específicos y catalogados** (`core/error_codes.py`): `slot_unavailable`, `invalid_status_transition`, `invalid_state`, `insufficient_stock`, `duplicate_record`, `record_in_use`, `token_invalid`, `endpoint_not_found`, `malformed_request` y otros, cada uno con estado HTTP y descripción (docs/error-handling.md). El frontend puede decidir por código en vez de por texto.
 - **Frontend:** los errores inesperados muestran un código de soporte corto (derivado del `request_id`) para encontrar el log exacto. Hay mensajes claros para «sin conexión» y «servicio no disponible». Las pantallas que no cargan explican la causa real (por ejemplo, falta de permiso). Si una pantalla falla al pintarse, el `ErrorBoundary` muestra un aviso con «Reintentar» en lugar de dejarla en blanco.
 - **La interfaz escala según la pantalla:** en iMac y sobre todo en TV de sala (por ejemplo 75" en 4K) todo crece en proporción, en lugar de verse diminuto en una franja central con grandes espacios vacíos. MacBook e iPad conservan su tamaño. En iPad, botones y campos tienen tamaño táctil y la altura respeta la barra de Safari. La Agenda escala sin desalinear las citas.

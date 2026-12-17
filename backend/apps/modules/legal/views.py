@@ -5,6 +5,7 @@ from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveMode
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.modules.legal.models import CaseEvent, CaseTask, Hearing, LegalCase
 from apps.modules.legal.serializers import (
     CaseEventSerializer,
@@ -32,7 +33,7 @@ def can_read_all_cases(user) -> bool:
 
 
 class LegalCaseViewSet(
-    CreateModelMixin, RetrieveModelMixin, ListModelMixin, UpdateModelMixin, GenericViewSet
+    AuditedModelMixin, CreateModelMixin, RetrieveModelMixin, ListModelMixin, UpdateModelMixin, GenericViewSet
 ):
     serializer_class = LegalCaseSerializer
     queryset = LegalCase.objects.all()
@@ -111,7 +112,7 @@ class LegalCaseViewSet(
         return Response(serializer.data)
 
 
-class CaseScopedViewSet(ModelViewSet):
+class CaseScopedViewSet(AuditedModelMixin, ModelViewSet):
     """CRUD simple con el mismo alcance por caso asignado que `LegalCase`
     (Audiencias y Tareas heredan la sensibilidad del caso al que pertenecen)."""
 

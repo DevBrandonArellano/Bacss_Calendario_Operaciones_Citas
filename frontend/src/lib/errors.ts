@@ -33,10 +33,15 @@ export function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Fragmento corto y dictable del request_id, para que el usuario lo comparta con soporte. */
+/** Fragmento corto y dictable de un request_id; con él se filtra la auditoría y se buscan los logs. */
+export function shortRequestId(requestId: string): string {
+  return requestId.replace(/-/g, "").slice(0, 8).toUpperCase();
+}
+
+/** Código de soporte de un error del backend, para que el usuario lo comparta con soporte. */
 export function supportCode(error: unknown): string | undefined {
   if (!(error instanceof ApiError) || !error.requestId) return undefined;
-  return error.requestId.replace(/-/g, "").slice(0, 8).toUpperCase();
+  return shortRequestId(error.requestId);
 }
 
 function unexpectedMessage(error: ApiError): string {

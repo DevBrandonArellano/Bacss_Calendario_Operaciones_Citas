@@ -322,6 +322,14 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [ ] Verificación: suite de tests completa sigue en verde
 - [ ] Commit final propuesto
 
+## Transversal — Manejo de errores y control de auditoría (2026-12-17)
+
+- [x] Catálogo de códigos de error estable (`core/error_codes.py`) y mensajes sin jerga (`docs/error-handling.md`)
+- [x] Frontend: código de soporte, sin conexión / servicio caído, causa real al no cargar, `ErrorBoundary`
+- [x] Auditoría de CRUD de configuración y catálogos con antes/después, cambios de permisos e intentos de login fallidos
+- [x] Pantalla Auditoría con filtros y exportación CSV auditada
+- [ ] Pendiente (Fase 14): IP real detrás de Nginx (`X-Forwarded-For` de confianza) y política de retención de auditoría
+
 ## Criterio de éxito final (validación end-to-end)
 
 - [ ] Crear empresa "Motors Ecuador", activar módulo Taller, 3 empleados, 20 servicios, 2 sucursales, 500 clientes, 700 motos, horarios y citas agendadas
