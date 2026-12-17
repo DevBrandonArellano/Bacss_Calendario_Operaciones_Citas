@@ -24,6 +24,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Added
 
+- **Todas las pantallas internas usan ya el nuevo diseño** (claro y oscuro, tablas legibles, estados de carga/vacío/error, acciones según permisos): además de las de abajo, pagos, notificaciones, reportes, búsqueda, documentos y tareas, y los módulos **Taller, Laboratorio, Tienda y Legal**. Se eliminó el CSS antiguo que había quedado sin uso.
+- **Búsqueda en vez de listas recortadas:** al registrar un pago, una moto, una orden de trabajo, un pedido de laboratorio, un pedido de tienda o un caso legal, el cliente, la moto, el paciente o el producto se buscan escribiendo (antes las listas solo ofrecían los primeros 20). Las listas de motos, órdenes, pacientes, productos, pedidos y casos también tienen buscador.
+- **Nombres en lugar de códigos internos:** las órdenes de trabajo muestran placa y dueño; los pedidos de laboratorio, paciente y profesional que solicita; los pedidos de tienda, cliente, sucursal y el producto de cada línea; los casos legales, cliente y abogado responsable, y en la cronología quién registró cada evento.
+- **Pagos:** registrar un pago eligiendo al cliente y, si se quiere, una de sus citas; los reembolsos se confirman antes de enviarse.
+- **Notificaciones:** filtro «Todas / Sin leer» y contador de no leídas que se actualiza en la barra superior al marcarlas.
+- **Reportes** en el menú, con indicadores, gráfico por estado, productividad por profesional y resumen del módulo activo.
+- **Búsqueda global** agrupada por tipo, con enlaces directos (una cita abre la Agenda en su día).
+- **Taller:** historial de la moto con sus órdenes, «Nueva orden» precargada desde la moto, color/VIN/motor/fecha de compra, y confirmación antes de marcar una moto como entregada.
+- **Laboratorio:** validar un resultado exige el permiso de validación clínica y se confirma (queda auditado).
+- **Tienda:** variantes con atributos (talla, color…), total del pedido y aviso de stock bajo; cancelar un pedido se confirma.
+- **Legal:** audiencias que se marcan como realizadas, postergadas o canceladas, tareas vencidas resaltadas, y cerrar o archivar un caso se confirma.
 - **Clientes, Servicios y Profesionales con el nuevo diseño:** tablas legibles en claro y oscuro, búsqueda de clientes que espera a que termines de escribir, filtros, paginación con total, estados vacíos y de error, y acciones según tus permisos (quien solo puede consultar ya no ve botones de editar o eliminar).
 - **Historial del cliente con sus citas** (las 50 más recientes, con servicio, profesional y estado) y botón **«Nueva cita»** que abre la reserva con el cliente ya elegido.
 - **Profesionales:** ahora se puede elegir su sucursal desde la app, y un acceso directo «Horario» abre su horario en la pantalla de Horarios.
@@ -45,6 +56,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Fixed
 
+- **Tienda: el detalle de un pedido mostraba el identificador interno de cada producto** en lugar de su nombre.
+- **Laboratorio: si registrar una muestra o un resultado fallaba, se borraba lo escrito**; ahora se conserva y se muestra el motivo. El estado de la muestra aparece traducido.
+- **Legal:** la cronología mostraba los códigos internos de los eventos del sistema (`status_change`, `'in_review'`); ahora se leen «Cambio de estado: de En revisión a Activo». La fecha de una audiencia se envía con la zona horaria del navegador.
+- **Notificaciones:** el total de no leídas contaba solo la página visible.
+- **Reportes:** el rango por defecto usaba la fecha UTC (por la noche, en Ecuador, saltaba al día siguiente).
+- **Documentos y tareas:** quien solo puede consultar veía el formulario de carga, que luego el servidor rechazaba.
 - **Eliminar un profesional, servicio o cliente con citas daba un error inesperado (500).** Ahora el sistema responde que no se puede eliminar porque tiene registros asociados y sugiere desactivarlo; el registro y su historial se conservan.
 - **El historial del cliente nunca mostraba sus citas** (la API devolvía siempre una lista vacía, pendiente desde la Fase 3).
 - **Formulario de profesional:** solo ofrecía los primeros 20 servicios para asignar; ahora ofrece todos.

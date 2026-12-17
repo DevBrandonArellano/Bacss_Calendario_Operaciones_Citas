@@ -1,6 +1,6 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
-from rest_framework.filters import OrderingFilter
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveModelMixin
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
@@ -41,8 +41,9 @@ class ModuleScopedViewSet(ModelViewSet):
 class ProductViewSet(ModuleScopedViewSet):
     serializer_class = ProductSerializer
     queryset = Product.objects.all()
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = {"status": ["exact"], "category": ["exact"]}
+    search_fields = ["name", "sku", "category"]
     ordering_fields = ["name", "price"]
     ordering = ["name"]
 
@@ -53,13 +54,14 @@ class ProductViewSet(ModuleScopedViewSet):
 class ProductVariantViewSet(ModuleScopedViewSet):
     serializer_class = ProductVariantSerializer
     queryset = ProductVariant.objects.all()
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = {"product": ["exact"]}
+    search_fields = ["sku", "product__name", "product__sku"]
     ordering_fields = ["sku"]
     ordering = ["sku"]
 
     def get_queryset(self):
-        return ProductVariant.objects.all()
+        return ProductVariant.objects.select_related("product")
 
 
 class InventoryViewSet(ModuleScopedViewSet):
@@ -86,8 +88,9 @@ class ProductLaunchViewSet(ModuleScopedViewSet):
 class OrderViewSet(CreateModelMixin, RetrieveModelMixin, ListModelMixin, GenericViewSet):
     serializer_class = OrderSerializer
     queryset = Order.objects.all()
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = {"status": ["exact"], "customer": ["exact"]}
+    search_fields = ["customer__first_name", "customer__last_name"]
     ordering_fields = ["ordered_at"]
     ordering = ["-ordered_at"]
 
@@ -98,7 +101,9 @@ class OrderViewSet(CreateModelMixin, RetrieveModelMixin, ListModelMixin, Generic
         return [module_check, HasPermission("store:read")]
 
     def get_queryset(self):
-        return Order.objects.prefetch_related("items").all()
+        return Order.objects.select_related("customer", "branch").prefetch_related(
+            "items__product_variant__product"
+        )
 
     def create(self, request, *args, **kwargs):
         payload = CreateOrderSerializer(data=request.data)

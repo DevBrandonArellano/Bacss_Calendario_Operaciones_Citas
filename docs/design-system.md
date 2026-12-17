@@ -67,6 +67,10 @@ El color nunca es la única señal: cada estado también lleva icono y texto. El
 | `ui/Drawer`, `ui/Dialog` | Panel lateral y diálogo modal con foco atrapado, Escape y retorno de foco (`useModalA11y`). |
 | `ui/Field` | Etiqueta + control + ayuda/error asociados por `aria-describedby`. |
 | `charts/BarChart`, `LineChart` | Gráficos con ejes de escala «bonita» (enteros para conteos), tooltip, un solo punto de tabulación y flechas para recorrerlos. |
+| `ui/Table` (`Table`, `Th`, `Td`, `Tr`, `ActiveBadge`), `ui/Pagination`, `ui/ConfirmActionDialog` | Tablas con `caption`, paginación con total y confirmación de acciones irreversibles con el error del servidor dentro del diálogo. |
+| `ui/SearchPicker` | Selector que busca en el servidor mientras escribes (espera ~300 ms), navegable con teclado; base de `CustomerPicker`, `MotorcyclePicker`, `PatientPicker` y `VariantPicker`. Sustituye a los `<select>` que solo traían 20 registros. |
+| `ui/StatusBadge` | Estado con texto y tono (`neutral`, `info`, `warning`, `success`, `danger`); cada módulo define su mapa estado → tono en sus reglas (`motoRules`, `labRules`, `storeRules`, `legalRules`). |
+| `ui/BackLink` | Enlace «Volver a…» de las pantallas de detalle. |
 | `components/navigation`, `SidebarNav`, `TopBar`, `AppLayout` | Menú por secciones y módulos activos, título contextual, notificaciones sin leer, perfil y tema. |
 
 ## Cómo se usa el patrón en Dashboard y Agenda
@@ -77,7 +81,7 @@ El color nunca es la única señal: cada estado también lleva icono y texto. El
 
 ## Migración
 
-Convivencia deliberada: el CSS legado de las pantallas aún no migradas está en `@layer components`, de menor prioridad que las utilidades de Tailwind. **Migradas:** login, layout/navegación, **Dashboard, Agenda (Día, Semana, Mes, Por profesional, Lista), Nueva cita**, páginas públicas. **También migradas (2026-12-17):** Horarios, clientes (lista, formulario, historial), servicios y profesionales, con los componentes `ui/Table` (`Table`, `Th`, `Td`, `Tr`, `ActiveBadge`), `ui/Pagination` y `ui/ConfirmActionDialog`; se eliminó el `ConfirmDialog` legado y sus estilos `.modal`. **Pendientes:** pagos, notificaciones, reportes y los módulos taller, laboratorio, tienda y legal (siguen con estilos globales coherentes pero sin componentes `ui/`). Al migrar una pantalla, borrar del CSS legado las clases que deje de usar.
+Convivencia deliberada: el CSS legado de las pantallas aún no migradas está en `@layer components`, de menor prioridad que las utilidades de Tailwind. **Migradas:** login, layout/navegación, **Dashboard, Agenda (Día, Semana, Mes, Por profesional, Lista), Nueva cita**, páginas públicas. **También migradas (2026-12-17):** Horarios, clientes (lista, formulario, historial), servicios y profesionales, con los componentes `ui/Table` (`Table`, `Th`, `Td`, `Tr`, `ActiveBadge`), `ui/Pagination` y `ui/ConfirmActionDialog`; se eliminó el `ConfirmDialog` legado y sus estilos `.modal`. **Completada la migración (2026-12-17):** pagos, notificaciones, reportes, búsqueda, paneles de documentos y tareas, y los módulos taller, laboratorio, tienda y legal. Ninguna pantalla usa ya clases legadas (`toolbar`, `auth-form`, `badge-status-*`, `notification-*`, `stat-tile`, `bar-chart`); se borraron del CSS. Quedan en `index.css` solo los estilos base de elementos (`table`, `button`, `.form-error`) que los componentes `ui/` aún heredan.
 
 ## Verificación
 
@@ -87,7 +91,7 @@ Convivencia deliberada: el CSS legado de las pantallas aún no migradas está en
 
 ## Limitaciones conocidas
 
-- Las acciones destructivas de otras pantallas (reembolsar, eliminar) aún no usan la variante `danger`.
+- axe no se ha vuelto a ejecutar sobre las pantallas migradas el 2026-12-17 (pagos, notificaciones, reportes, búsqueda y módulos); se revisaron en navegador en claro y oscuro, sin auditoría automática.
 - No hay arrastrar y soltar para reprogramar (opcional en la especificación): se reprograma desde el panel de la cita, con formulario y teclado.
 - Hacer clic en un hueco libre del calendario solo funciona con ratón; el equivalente con teclado es el botón «Nueva cita».
 - No se midió Lighthouse ni Core Web Vitals.

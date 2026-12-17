@@ -31,8 +31,10 @@ export interface LegalCase {
   id: string;
   case_number: string;
   customer: string;
+  customer_name: string;
   case_type: string;
   responsible_lawyer: string;
+  responsible_lawyer_name: string;
   status: LegalCaseStatus;
   opened_at: string;
   closed_at: string | null;
@@ -47,6 +49,7 @@ export interface CaseEvent {
   event_type: string;
   description: string;
   created_by_user: string | null;
+  created_by_name: string | null;
   created_at: string;
 }
 

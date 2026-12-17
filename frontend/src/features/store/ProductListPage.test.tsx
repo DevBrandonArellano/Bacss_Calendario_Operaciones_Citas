@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/api/client";
 import { ProductListPage } from "@/features/store/ProductListPage";
+import { renderWithApp } from "@/test-support/renderWithApp";
 
 vi.mock("@/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -16,7 +16,7 @@ describe("ProductListPage", () => {
   });
 
   it("muestra los productos devueltos por la API", async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({
+    vi.mocked(apiClient.get).mockResolvedValue({
       data: {
         count: 1,
         next: null,
@@ -38,18 +38,14 @@ describe("ProductListPage", () => {
       },
     });
 
-    render(
-      <MemoryRouter>
-        <ProductListPage />
-      </MemoryRouter>
-    );
+    renderWithApp(<ProductListPage />, { permissions: ["store:read"] });
 
     await waitFor(() => expect(screen.getByText("CAM-001")).toBeInTheDocument());
     expect(screen.getByText("Camiseta")).toBeInTheDocument();
   });
 
   it("marca el stock bajo cuando stock <= min_stock", async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({
+    vi.mocked(apiClient.get).mockResolvedValue({
       data: {
         count: 1,
         next: null,
@@ -71,25 +67,17 @@ describe("ProductListPage", () => {
       },
     });
 
-    render(
-      <MemoryRouter>
-        <ProductListPage />
-      </MemoryRouter>
-    );
+    renderWithApp(<ProductListPage />, { permissions: ["store:read"] });
 
     await waitFor(() => expect(screen.getByText("Stock bajo")).toBeInTheDocument());
   });
 
   it("muestra un mensaje cuando no hay productos", async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({
+    vi.mocked(apiClient.get).mockResolvedValue({
       data: { count: 0, next: null, previous: null, results: [] },
     });
 
-    render(
-      <MemoryRouter>
-        <ProductListPage />
-      </MemoryRouter>
-    );
+    renderWithApp(<ProductListPage />, { permissions: ["store:read"] });
 
     await waitFor(() =>
       expect(screen.getByText("No hay productos registrados todavía.")).toBeInTheDocument()

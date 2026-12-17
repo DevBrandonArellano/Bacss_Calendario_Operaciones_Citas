@@ -24,13 +24,16 @@ export type ProductInput = Omit<Product, "id">;
 export interface ProductVariant {
   id: string;
   product: string;
+  /** Solo lectura. */
+  product_name: string;
+  product_price: string;
   sku: string;
   attributes: Record<string, string>;
   stock: number;
   price_override: string | null;
 }
 
-export type ProductVariantInput = Omit<ProductVariant, "id">;
+export type ProductVariantInput = Omit<ProductVariant, "id" | "product_name" | "product_price">;
 
 export interface Inventory {
   id: string;
@@ -83,6 +86,9 @@ export const VALID_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export interface OrderItem {
   id: string;
   product_variant: string;
+  product_name: string;
+  variant_sku: string;
+  variant_attributes: Record<string, string>;
   quantity: number;
   unit_price: string;
   subtotal: string;
@@ -91,7 +97,9 @@ export interface OrderItem {
 export interface Order {
   id: string;
   customer: string;
+  customer_name: string;
   branch: string;
+  branch_name: string;
   status: OrderStatus;
   total: string;
   ordered_at: string;

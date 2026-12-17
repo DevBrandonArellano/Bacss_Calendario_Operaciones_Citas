@@ -107,3 +107,55 @@ class TestOrderPipelineApi:
             reverse("store-order-transition", args=[order.id]), {"status": "delivered"}
         )
         assert response.status_code == status.HTTP_409_CONFLICT
+
+
+class TestListadosLegibles:
+    """Pedidos, ítems y variantes muestran nombres en vez de UUIDs."""
+
+    def test_variante_incluye_el_nombre_del_producto_y_se_busca(self, auth_client, store_active, variant):
+        response = auth_client.get(reverse("product-variant-list"), {"search": "camis"})
+        assert [item["sku"] for item in response.data["results"]] == ["CAM-001-M"]
+        assert response.data["results"][0]["product_name"] == "Camiseta"
+
+    def test_pedido_incluye_cliente_sucursal_y_producto_de_cada_item_sin_n_mas_1(
+        self,
+        auth_client,
+        store_active,
+        organization,
+        customer,
+        branch,
+        variant,
+        django_assert_max_num_queries,
+    ):
+        from apps.modules.store.models import OrderItem
+
+        for _ in range(3):
+            order = Order.all_objects.create(organization=organization, customer=customer, branch=branch)
+            OrderItem.all_objects.create(
+                organization=organization,
+                order=order,
+                product_variant=variant,
+                quantity=2,
+                unit_price="20.00",
+            )
+
+        with django_assert_max_num_queries(12):
+            response = auth_client.get(reverse("store-order-list"))
+
+        first = response.data["results"][0]
+        assert first["customer_name"] == "Ana Torres"
+        assert first["branch_name"] == "Sede Principal"
+        assert first["items"][0]["product_name"] == "Camiseta"
+        assert first["items"][0]["variant_sku"] == "CAM-001-M"
+
+    def test_busca_pedidos_por_cliente(self, auth_client, store_active, organization, customer, branch):
+        Order.all_objects.create(organization=organization, customer=customer, branch=branch)
+
+        assert len(auth_client.get(reverse("store-order-list"), {"search": "torres"}).data["results"]) == 1
+        assert auth_client.get(reverse("store-order-list"), {"search": "zzz"}).data["results"] == []
+
+
+@pytest.mark.parametrize(("query", "found"), [("camis", True), ("cam-001", True), ("zapato", False)])
+def test_busca_productos_por_nombre_o_sku(auth_client, store_active, product, query, found):
+    response = auth_client.get(reverse("product-list"), {"search": query})
+    assert bool(response.data["results"]) is found

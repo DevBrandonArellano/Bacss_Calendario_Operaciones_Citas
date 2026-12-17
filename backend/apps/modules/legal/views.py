@@ -1,6 +1,6 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
-from rest_framework.filters import OrderingFilter
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveModelMixin, UpdateModelMixin
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
@@ -36,8 +36,9 @@ class LegalCaseViewSet(
 ):
     serializer_class = LegalCaseSerializer
     queryset = LegalCase.objects.all()
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = {"status": ["exact"], "responsible_lawyer": ["exact"]}
+    search_fields = ["case_number", "case_type", "customer__first_name", "customer__last_name"]
     ordering_fields = ["opened_at"]
     ordering = ["-opened_at"]
 
@@ -51,7 +52,7 @@ class LegalCaseViewSet(
         return self.action == "events" and self.request.method == "POST"
 
     def get_queryset(self):
-        qs = LegalCase.objects.all()
+        qs = LegalCase.objects.select_related("customer", "responsible_lawyer")
         user = self.request.user
         if can_read_all_cases(user):
             return qs
@@ -102,7 +103,7 @@ class LegalCaseViewSet(
             )
             return Response(CaseEventSerializer(event).data, status=201)
 
-        events_qs = CaseEvent.objects.filter(legal_case=legal_case)
+        events_qs = CaseEvent.objects.filter(legal_case=legal_case).select_related("created_by_user")
         page = self.paginate_queryset(events_qs)
         serializer = CaseEventSerializer(page if page is not None else events_qs, many=True)
         if page is not None:

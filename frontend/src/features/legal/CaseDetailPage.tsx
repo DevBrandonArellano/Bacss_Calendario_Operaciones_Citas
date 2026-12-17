@@ -1,7 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { CalendarClock, CheckCircle2, ListTodo, MessageSquareText } from "lucide-react";
+import { useCallback, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { ApiError } from "@/api/client";
+import { BackLink } from "@/components/ui/BackLink";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { ConfirmActionDialog } from "@/components/ui/ConfirmActionDialog";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { useAuth } from "@/features/auth/useAuth";
 import { DocumentsPanel } from "@/features/documents/DocumentsPanel";
 import {
   addCaseEvent,
@@ -13,277 +22,443 @@ import {
   listHearings,
   transitionLegalCase,
   updateCaseTask,
+  updateHearing,
 } from "@/features/legal/api";
 import {
+  CASE_STATUS_TONE,
+  HEARING_STATUS_TONE,
+  PRIORITY_TONE,
+  caseEventDescription,
+  caseEventLabel,
+  caseTransitionNeedsConfirmation,
+  isCaseTaskOpen,
+  isCaseTaskOverdue,
+  localDateTimeToIso,
+} from "@/features/legal/legalRules";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { errorMessage } from "@/lib/errors";
+import {
+  CASE_PRIORITY_LABELS,
   CASE_TASK_STATUS_LABELS,
   HEARING_STATUS_LABELS,
   LEGAL_CASE_STATUS_LABELS,
   VALID_CASE_TRANSITIONS,
+  type CaseEvent,
+  type CaseTask,
+  type Hearing,
+  type HearingStatus,
+  type LegalCase,
+  type LegalCaseStatus,
 } from "@/types/legal";
-import type { CaseEvent, CaseTask, Hearing, LegalCase, LegalCaseStatus } from "@/types/legal";
+
+const EVENT_TYPE_SUGGESTIONS = ["Nota", "Llamada", "Reunión", "Presentación de escrito", "Notificación recibida", "Resolución"];
+
+interface CaseView {
+  legalCase: LegalCase;
+  events: CaseEvent[];
+  hearings: Hearing[];
+  tasks: CaseTask[];
+}
+
+async function loadCase(id: string): Promise<CaseView> {
+  const [legalCase, events, hearings, tasks] = await Promise.all([getLegalCase(id), listCaseEvents(id), listHearings(id), listCaseTasks(id)]);
+  return { legalCase, events: events.results, hearings: hearings.results, tasks: tasks.results };
+}
 
 export function CaseDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const [legalCase, setLegalCase] = useState<LegalCase | null>(null);
-  const [events, setEvents] = useState<CaseEvent[]>([]);
-  const [hearings, setHearings] = useState<Hearing[]>([]);
-  const [tasks, setTasks] = useState<CaseTask[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [transitioning, setTransitioning] = useState(false);
-
-  const [eventType, setEventType] = useState("note");
-  const [eventDescription, setEventDescription] = useState("");
-  const [addingEvent, setAddingEvent] = useState(false);
-
-  const [hearingDate, setHearingDate] = useState("");
-  const [hearingLocation, setHearingLocation] = useState("");
-  const [addingHearing, setAddingHearing] = useState(false);
-
-  const [taskTitle, setTaskTitle] = useState("");
-  const [taskDueDate, setTaskDueDate] = useState("");
-  const [addingTask, setAddingTask] = useState(false);
-
-  async function loadAll(caseId: string) {
-    const [caseData, eventsData, hearingsData, tasksData] = await Promise.all([
-      getLegalCase(caseId),
-      listCaseEvents(caseId),
-      listHearings(caseId),
-      listCaseTasks(caseId),
-    ]);
-    setLegalCase(caseData);
-    setEvents(eventsData.results);
-    setHearings(hearingsData.results);
-    setTasks(tasksData.results);
-  }
-
-  useEffect(() => {
-    if (!id) return;
-    loadAll(id)
-      .catch(() => setError("No se pudo cargar el caso."))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  async function handleTransition(newStatus: LegalCaseStatus) {
-    if (!id) return;
-    setTransitioning(true);
-    setError(null);
-    try {
-      await transitionLegalCase(id, newStatus);
-      await loadAll(id);
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo cambiar el estado.";
-      setError(message);
-    } finally {
-      setTransitioning(false);
-    }
-  }
-
-  async function handleAddEvent(event: FormEvent) {
-    event.preventDefault();
-    if (!id) return;
-    setAddingEvent(true);
-    try {
-      await addCaseEvent(id, { event_type: eventType, description: eventDescription });
-      setEventDescription("");
-      await loadAll(id);
-    } catch {
-      setError("No se pudo agregar el evento.");
-    } finally {
-      setAddingEvent(false);
-    }
-  }
-
-  async function handleAddHearing(event: FormEvent) {
-    event.preventDefault();
-    if (!id || !hearingDate) return;
-    setAddingHearing(true);
-    try {
-      await createHearing({ legal_case: id, scheduled_at: hearingDate, location: hearingLocation });
-      setHearingDate("");
-      setHearingLocation("");
-      await loadAll(id);
-    } catch {
-      setError("No se pudo agregar la audiencia.");
-    } finally {
-      setAddingHearing(false);
-    }
-  }
-
-  async function handleAddTask(event: FormEvent) {
-    event.preventDefault();
-    if (!id || !taskTitle) return;
-    setAddingTask(true);
-    try {
-      await createCaseTask({ legal_case: id, title: taskTitle, due_date: taskDueDate || null });
-      setTaskTitle("");
-      setTaskDueDate("");
-      await loadAll(id);
-    } catch {
-      setError("No se pudo agregar la tarea.");
-    } finally {
-      setAddingTask(false);
-    }
-  }
-
-  async function handleCompleteTask(task: CaseTask) {
-    if (!id) return;
-    try {
-      await updateCaseTask(task.id, { status: "completed" });
-      await loadAll(id);
-    } catch {
-      setError("No se pudo actualizar la tarea.");
-    }
-  }
-
-  if (loading) return <p>Cargando...</p>;
-  if (error && !legalCase) return <p className="form-error">{error}</p>;
-  if (!legalCase) return null;
-
-  const nextStatuses = VALID_CASE_TRANSITIONS[legalCase.status];
+  const { id = "" } = useParams<{ id: string }>();
+  const loader = useCallback(() => loadCase(id), [id]);
+  const [state, reload] = useAsyncResource(loader);
 
   return (
-    <div>
-      <Link to="/legal/casos">&larr; Volver a casos</Link>
-      <div className="toolbar">
-        <h1>Caso {legalCase.case_number}</h1>
-        <span className={`badge badge-status-${legalCase.status}`}>
-          {LEGAL_CASE_STATUS_LABELS[legalCase.status]}
-        </span>
-      </div>
+    <>
+      <BackLink to="/legal/casos" label="Volver a casos" />
+      <ResourceView state={state} errorTitle="No se pudo cargar el caso" onRetry={reload} skeletonClassName="h-96">
+        {(view) => <CaseDetail view={view} onChanged={reload} />}
+      </ResourceView>
+    </>
+  );
+}
 
-      {error && (
-        <p role="alert" className="form-error">
+/** Ejecuta una acción y recarga; devuelve si salió bien para que el formulario decida si limpiarse. */
+function useCaseAction(onChanged: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      onChanged();
+      return true;
+    } catch (err) {
+      setError(errorMessage(err, fallback));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, setError, run };
+}
+
+function CaseDetail({ view, onChanged }: { view: CaseView; onChanged: () => void }) {
+  const { legalCase } = view;
+  const { can } = useAuth();
+  const canWrite = can("legal:write");
+
+  return (
+    <>
+      <PageHeader
+        title={`Caso ${legalCase.case_number}`}
+        description={
+          <>
+            {legalCase.case_type} ·{" "}
+            {can("customers:read") ? (
+              <Link to={`/clientes/${legalCase.customer}/historial`} className="underline underline-offset-2">
+                {legalCase.customer_name}
+              </Link>
+            ) : (
+              legalCase.customer_name
+            )}{" "}
+            · Responsable: {legalCase.responsible_lawyer_name}
+          </>
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <StatusBadge label={`Prioridad ${CASE_PRIORITY_LABELS[legalCase.priority].toLowerCase()}`} tone={PRIORITY_TONE[legalCase.priority]} className="px-3 py-1 text-sm" />
+            <StatusBadge label={LEGAL_CASE_STATUS_LABELS[legalCase.status]} tone={CASE_STATUS_TONE[legalCase.status]} className="px-3 py-1 text-sm" />
+          </div>
+        }
+      />
+
+      <div className="flex flex-col gap-6">
+        {legalCase.description && (
+          <Card>
+            <h2 className="m-0 mb-2 text-lg font-semibold text-ink">Descripción</h2>
+            <p className="m-0 whitespace-pre-line text-sm text-ink">{legalCase.description}</p>
+          </Card>
+        )}
+        <StatusCard legalCase={legalCase} canWrite={canWrite} onChanged={onChanged} />
+        <div className="grid gap-6 xl:grid-cols-2">
+          <TimelineCard caseId={legalCase.id} events={view.events} canWrite={canWrite} onChanged={onChanged} />
+          <div className="flex flex-col gap-6">
+            <HearingsCard caseId={legalCase.id} hearings={view.hearings} canWrite={canWrite} onChanged={onChanged} />
+            <CaseTasksCard caseId={legalCase.id} tasks={view.tasks} canWrite={canWrite} onChanged={onChanged} />
+          </div>
+        </div>
+        <Card>
+          <h2 className="m-0 mb-4 text-lg font-semibold text-ink">Documentos</h2>
+          <DocumentsPanel ownerType="case" ownerId={legalCase.id} />
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function StatusCard({ legalCase, canWrite, onChanged }: { legalCase: LegalCase; canWrite: boolean; onChanged: () => void }) {
+  const { busy, error, setError, run } = useCaseAction(onChanged);
+  const [confirming, setConfirming] = useState<LegalCaseStatus | null>(null);
+  const nextStatuses = VALID_CASE_TRANSITIONS[legalCase.status];
+
+  async function transition(status: LegalCaseStatus) {
+    if (await run(() => transitionLegalCase(legalCase.id, status), "No se pudo cambiar el estado.")) setConfirming(null);
+  }
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="m-0 text-lg font-semibold text-ink">Cambiar estado</h2>
+      {nextStatuses.length === 0 ? (
+        <p className="m-0 text-sm text-muted">Este caso llegó a su estado final.</p>
+      ) : !canWrite ? (
+        <p className="m-0 text-sm text-muted">No tienes permiso para cambiar el estado del caso.</p>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          {nextStatuses.map((status) => {
+            const confirm = caseTransitionNeedsConfirmation(status);
+            return (
+              <Button
+                key={status}
+                variant={confirm ? "secondary" : "primary"}
+                disabled={busy}
+                onClick={() => (confirm ? setConfirming(status) : void transition(status))}
+              >
+                Pasar a: {LEGAL_CASE_STATUS_LABELS[status]}
+              </Button>
+            );
+          })}
+        </div>
+      )}
+      {error && !confirming && (
+        <p role="alert" className="form-error m-0">
           {error}
         </p>
       )}
-
-      <p>Tipo: {legalCase.case_type}</p>
-      {legalCase.description && <p>Descripción: {legalCase.description}</p>}
-
-      <h2>Cambiar estado</h2>
-      {nextStatuses.length === 0 ? (
-        <p>Este caso llegó a su estado final.</p>
-      ) : (
-        <div className="toolbar">
-          {nextStatuses.map((status) => (
-            <button key={status} type="button" disabled={transitioning} onClick={() => handleTransition(status)}>
-              Pasar a: {LEGAL_CASE_STATUS_LABELS[status]}
-            </button>
-          ))}
-        </div>
+      {confirming && (
+        <ConfirmActionDialog
+          title={confirming === "archived" ? "Archivar caso" : "Cerrar caso"}
+          message={
+            confirming === "archived"
+              ? `El caso ${legalCase.case_number} quedará archivado de forma definitiva: no podrá reabrirse ni cambiar de estado.`
+              : `El caso ${legalCase.case_number} se cerrará. Podrá reactivarse después si hace falta.`
+          }
+          confirmLabel={confirming === "archived" ? "Archivar" : "Cerrar caso"}
+          busyLabel="Guardando..."
+          busy={busy}
+          error={error}
+          onConfirm={() => void transition(confirming)}
+          onClose={() => {
+            setConfirming(null);
+            setError(null);
+          }}
+        />
       )}
+    </Card>
+  );
+}
 
-      <h2>Documentos</h2>
-      <DocumentsPanel ownerType="case" ownerId={legalCase.id} />
+interface SectionProps {
+  caseId: string;
+  canWrite: boolean;
+  onChanged: () => void;
+}
 
-      <h2>Cronología</h2>
+function TimelineCard({ caseId, events, canWrite, onChanged }: SectionProps & { events: CaseEvent[] }) {
+  const { busy, error, run } = useCaseAction(onChanged);
+  const [eventType, setEventType] = useState("");
+  const [description, setDescription] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function handleAdd(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (!eventType.trim()) return;
+    if (await run(() => addCaseEvent(caseId, { event_type: eventType.trim(), description: description.trim() }), "No se pudo agregar el evento.")) {
+      setEventType("");
+      setDescription("");
+      setSubmitted(false);
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <h2 className="m-0 flex items-center gap-2 text-lg font-semibold text-ink">
+        <MessageSquareText className="size-5 text-muted" aria-hidden="true" />
+        Cronología
+      </h2>
       {events.length === 0 ? (
-        <p>Sin eventos todavía.</p>
+        <p className="m-0 text-sm text-muted">Sin eventos todavía.</p>
       ) : (
-        <ul className="notification-list">
+        <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {events.map((caseEvent) => (
-            <li key={caseEvent.id} className="notification-item">
-              <p className="notification-item-subject">{caseEvent.event_type}</p>
-              {caseEvent.description && <p className="notification-item-body">{caseEvent.description}</p>}
-              <p className="notification-item-footer">{new Date(caseEvent.event_at).toLocaleString("es-EC")}</p>
+            <li key={caseEvent.id} className="border-l-2 border-line pl-3">
+              <p className="m-0 font-semibold text-ink">{caseEventLabel(caseEvent.event_type)}</p>
+              {caseEvent.description && <p className="m-0 whitespace-pre-line text-sm text-ink">{caseEventDescription(caseEvent.description)}</p>}
+              <p className="m-0 text-xs text-muted">
+                {new Date(caseEvent.event_at).toLocaleString("es-EC")}
+                {caseEvent.created_by_name && ` · ${caseEvent.created_by_name}`}
+              </p>
             </li>
           ))}
+        </ol>
+      )}
+      {canWrite && (
+        <form onSubmit={handleAdd} noValidate aria-label="Agregar evento" className="flex flex-col gap-3 border-t border-line pt-4">
+          <Field label="Tipo de evento" error={submitted && !eventType.trim() ? "Escribe el tipo de evento." : null}>
+            {(control) => <input {...control} required list="case-event-types" value={eventType} onChange={(e) => setEventType(e.target.value)} />}
+          </Field>
+          <datalist id="case-event-types">
+            {EVENT_TYPE_SUGGESTIONS.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+          <Field label="Detalle del evento">
+            {(control) => <textarea {...control} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />}
+          </Field>
+          {error && (
+            <p role="alert" className="form-error m-0">
+              {error}
+            </p>
+          )}
+          <div>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Agregando..." : "Agregar evento"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+const HEARING_ACTIONS: { status: HearingStatus; label: string }[] = [
+  { status: "held", label: "Realizada" },
+  { status: "postponed", label: "Postergada" },
+  { status: "cancelled", label: "Cancelada" },
+];
+
+function HearingsCard({ caseId, hearings, canWrite, onChanged }: SectionProps & { hearings: Hearing[] }) {
+  const { busy, error, run } = useCaseAction(onChanged);
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [location, setLocation] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const isoDate = localDateTimeToIso(scheduledAt);
+
+  async function handleAdd(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (!isoDate) return;
+    if (await run(() => createHearing({ legal_case: caseId, scheduled_at: isoDate, location: location.trim() }), "No se pudo programar la audiencia.")) {
+      setScheduledAt("");
+      setLocation("");
+      setSubmitted(false);
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <h2 className="m-0 flex items-center gap-2 text-lg font-semibold text-ink">
+        <CalendarClock className="size-5 text-muted" aria-hidden="true" />
+        Audiencias
+      </h2>
+      {hearings.length === 0 ? (
+        <p className="m-0 text-sm text-muted">Sin audiencias programadas.</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {hearings.map((hearing) => {
+            const when = new Date(hearing.scheduled_at).toLocaleString("es-EC", { dateStyle: "medium", timeStyle: "short" });
+            return (
+              <li key={hearing.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
+                <div>
+                  <p className="m-0 font-semibold text-ink">{when}</p>
+                  <p className="m-0 text-sm text-muted">{hearing.location || "Lugar por confirmar"}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge label={HEARING_STATUS_LABELS[hearing.status]} tone={HEARING_STATUS_TONE[hearing.status]} />
+                  {canWrite &&
+                    hearing.status === "scheduled" &&
+                    HEARING_ACTIONS.map((action) => (
+                      <Button
+                        key={action.status}
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        aria-label={`Marcar audiencia del ${when} como ${action.label.toLowerCase()}`}
+                        onClick={() => void run(() => updateHearing(hearing.id, { status: action.status }), "No se pudo actualizar la audiencia.")}
+                      >
+                        {action.label}
+                      </Button>
+                    ))}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
-      <form onSubmit={handleAddEvent} className="auth-form">
-        <label htmlFor="event-type">Tipo de evento</label>
-        <input id="event-type" value={eventType} onChange={(e) => setEventType(e.target.value)} required />
-        <label htmlFor="event-description">Descripción</label>
-        <textarea
-          id="event-description"
-          value={eventDescription}
-          onChange={(e) => setEventDescription(e.target.value)}
-        />
-        <button type="submit" disabled={addingEvent}>
-          {addingEvent ? "Agregando..." : "Agregar evento"}
-        </button>
-      </form>
-
-      <h2>Audiencias</h2>
-      {hearings.length === 0 ? (
-        <p>Sin audiencias programadas.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Lugar</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {hearings.map((hearing) => (
-              <tr key={hearing.id}>
-                <td>{new Date(hearing.scheduled_at).toLocaleString("es-EC")}</td>
-                <td>{hearing.location || "—"}</td>
-                <td>{HEARING_STATUS_LABELS[hearing.status]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {canWrite && (
+        <form onSubmit={handleAdd} noValidate aria-label="Programar audiencia" className="flex flex-col gap-3 border-t border-line pt-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Fecha y hora" error={submitted && !isoDate ? "Elige la fecha y hora." : null}>
+              {(control) => <input {...control} type="datetime-local" required value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />}
+            </Field>
+            <Field label="Lugar">
+              {(control) => <input {...control} value={location} onChange={(e) => setLocation(e.target.value)} />}
+            </Field>
+          </div>
+          {error && (
+            <p role="alert" className="form-error m-0">
+              {error}
+            </p>
+          )}
+          <div>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Guardando..." : "Programar audiencia"}
+            </Button>
+          </div>
+        </form>
       )}
-      <form onSubmit={handleAddHearing} className="auth-form">
-        <label htmlFor="hearing-date">Fecha y hora</label>
-        <input
-          id="hearing-date"
-          type="datetime-local"
-          value={hearingDate}
-          onChange={(e) => setHearingDate(e.target.value)}
-          required
-        />
-        <label htmlFor="hearing-location">Lugar</label>
-        <input id="hearing-location" value={hearingLocation} onChange={(e) => setHearingLocation(e.target.value)} />
-        <button type="submit" disabled={addingHearing}>
-          {addingHearing ? "Agregando..." : "Programar audiencia"}
-        </button>
-      </form>
+    </Card>
+  );
+}
 
-      <h2>Tareas</h2>
+function CaseTasksCard({ caseId, tasks, canWrite, onChanged }: SectionProps & { tasks: CaseTask[] }) {
+  const { busy, error, run } = useCaseAction(onChanged);
+  const [title, setTitle] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function handleAdd(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (!title.trim()) return;
+    if (await run(() => createCaseTask({ legal_case: caseId, title: title.trim(), due_date: dueDate || null }), "No se pudo agregar la tarea.")) {
+      setTitle("");
+      setDueDate("");
+      setSubmitted(false);
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <h2 className="m-0 flex items-center gap-2 text-lg font-semibold text-ink">
+        <ListTodo className="size-5 text-muted" aria-hidden="true" />
+        Tareas del caso
+      </h2>
       {tasks.length === 0 ? (
-        <p>Sin tareas todavía.</p>
+        <p className="m-0 text-sm text-muted">Sin tareas todavía.</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Título</th>
-              <th>Vence</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((task) => (
-              <tr key={task.id}>
-                <td>{task.title}</td>
-                <td>{task.due_date ?? "—"}</td>
-                <td>{CASE_TASK_STATUS_LABELS[task.status]}</td>
-                <td>
-                  {task.status !== "completed" && task.status !== "cancelled" && (
-                    <button type="button" onClick={() => handleCompleteTask(task)}>
-                      Marcar completada
-                    </button>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {tasks.map((task) => {
+            const overdue = isCaseTaskOverdue(task);
+            return (
+              <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
+                <div>
+                  <p className="m-0 font-semibold text-ink">{task.title}</p>
+                  <p className={overdue ? "m-0 text-sm font-medium text-negative" : "m-0 text-sm text-muted"}>
+                    {task.due_date ? `${overdue ? "Vencida · " : "Vence "}${task.due_date}` : "Sin fecha límite"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge label={CASE_TASK_STATUS_LABELS[task.status]} tone={isCaseTaskOpen(task) ? (overdue ? "danger" : "info") : "neutral"} />
+                  {canWrite && isCaseTaskOpen(task) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      aria-label={`Marcar completada: ${task.title}`}
+                      onClick={() => void run(() => updateCaseTask(task.id, { status: "completed" }), "No se pudo actualizar la tarea.")}
+                    >
+                      <CheckCircle2 className="size-4" aria-hidden="true" />
+                      Completar
+                    </Button>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-      <form onSubmit={handleAddTask} className="auth-form">
-        <label htmlFor="task-title">Título</label>
-        <input id="task-title" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} required />
-        <label htmlFor="task-due-date">Fecha límite</label>
-        <input id="task-due-date" type="date" value={taskDueDate} onChange={(e) => setTaskDueDate(e.target.value)} />
-        <button type="submit" disabled={addingTask}>
-          {addingTask ? "Agregando..." : "Agregar tarea"}
-        </button>
-      </form>
-    </div>
+      {canWrite && (
+        <form onSubmit={handleAdd} noValidate aria-label="Agregar tarea del caso" className="flex flex-col gap-3 border-t border-line pt-4">
+          <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
+            <Field label="Título de la tarea" error={submitted && !title.trim() ? "Escribe el título de la tarea." : null}>
+              {(control) => <input {...control} required value={title} onChange={(e) => setTitle(e.target.value)} />}
+            </Field>
+            <Field label="Fecha límite">
+              {(control) => <input {...control} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />}
+            </Field>
+          </div>
+          {error && (
+            <p role="alert" className="form-error m-0">
+              {error}
+            </p>
+          )}
+          <div>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Agregando..." : "Agregar tarea"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
   );
 }

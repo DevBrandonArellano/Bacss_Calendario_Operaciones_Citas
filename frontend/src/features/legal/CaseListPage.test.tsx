@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/api/client";
 import { CaseListPage } from "@/features/legal/CaseListPage";
+import { renderWithApp } from "@/test-support/renderWithApp";
 
 vi.mock("@/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -42,11 +42,7 @@ describe("CaseListPage", () => {
       });
     });
 
-    render(
-      <MemoryRouter>
-        <CaseListPage />
-      </MemoryRouter>
-    );
+    renderWithApp(<CaseListPage />, { permissions: ["legal:read"] });
 
     await waitFor(() => expect(screen.getByText("LEG-0001")).toBeInTheDocument());
     expect(screen.getByText("Civil")).toBeInTheDocument();
@@ -57,11 +53,7 @@ describe("CaseListPage", () => {
       data: { count: 0, next: null, previous: null, results: [] },
     });
 
-    render(
-      <MemoryRouter>
-        <CaseListPage />
-      </MemoryRouter>
-    );
+    renderWithApp(<CaseListPage />, { permissions: ["legal:read"] });
 
     await waitFor(() =>
       expect(screen.getByText("No hay casos registrados todavía.")).toBeInTheDocument()
