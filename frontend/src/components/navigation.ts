@@ -3,6 +3,7 @@ import {
   Bike,
   Briefcase,
   CalendarDays,
+  Clock,
   CreditCard,
   FlaskConical,
   HeartPulse,
@@ -43,6 +44,7 @@ export const CORE_SECTIONS: NavSection[] = [
     items: [
       { to: "/servicios", label: "Servicios", icon: Briefcase },
       { to: "/profesionales", label: "Profesionales", icon: UserCog },
+      { to: "/horarios", label: "Horarios", icon: Clock },
     ],
   },
 ];

@@ -10,7 +10,7 @@
 
 Flujo: `feature/*` → PR → `staging` (despliegue) → PR → `main` (aprobación y despliegue).
 
-Ramas creadas localmente: `main` y `staging` (apuntan al mismo commit por ahora).
+Estado actual (2026-12-17): solo existe `main`, local y en `origin`. La rama `staging` hay que crearla antes de usar este flujo: `git switch -c staging main && git push -u origin staging`.
 
 ## 2. Estructura de archivos añadidos
 

@@ -18,6 +18,12 @@ from core.permissions import HasPermission
 class ScheduleViewSet(ModelViewSet):
     serializer_class = ScheduleSerializer
     queryset = Schedule.objects.all()
+    filterset_fields = {
+        "branch": ["exact", "isnull"],
+        "employee": ["exact", "isnull"],
+        "weekday": ["exact"],
+        "is_break": ["exact"],
+    }
 
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):
@@ -31,6 +37,12 @@ class ScheduleViewSet(ModelViewSet):
 class AvailabilityBlockViewSet(ModelViewSet):
     serializer_class = AvailabilityBlockSerializer
     queryset = AvailabilityBlock.objects.all()
+    filterset_fields = {
+        "branch": ["exact", "isnull"],
+        "employee": ["exact", "isnull"],
+        "date": ["exact", "gte", "lte"],
+        "reason": ["exact"],
+    }
 
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):
