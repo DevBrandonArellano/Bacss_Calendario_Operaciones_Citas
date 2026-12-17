@@ -11,7 +11,8 @@ import { AppointmentStatusBadge } from "@/features/appointments/AppointmentStatu
 import { useAuth } from "@/features/auth/useAuth";
 import { getCustomerHistory } from "@/features/customers/api";
 import { DocumentsPanel } from "@/features/documents/DocumentsPanel";
-import { methodLabel, paymentStatusLabel } from "@/features/payments/labels";
+import { methodLabel } from "@/features/payments/labels";
+import { PaymentStatusBadge } from "@/features/payments/PaymentStatusBadge";
 import { shortTime } from "@/features/scheduling/schedulingRules";
 import { TasksPanel } from "@/features/tasks/TasksPanel";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
@@ -132,7 +133,7 @@ function HistoryContent({ history }: { history: CustomerHistory }) {
                     <Td>{methodLabel(payment.method)}</Td>
                     <Td className="text-right tabular-nums">{formatCurrency(payment.amount, currency)}</Td>
                     <Td>
-                      <span className={`badge badge-status-${payment.status}`}>{paymentStatusLabel(payment.status)}</span>
+                      <PaymentStatusBadge status={payment.status} />
                     </Td>
                   </Tr>
                 ))}

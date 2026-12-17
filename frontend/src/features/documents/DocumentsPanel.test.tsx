@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/api/client";
 import { DocumentsPanel } from "@/features/documents/DocumentsPanel";
+import { renderWithApp } from "@/test-support/renderWithApp";
+
+const WRITE = ["customers:read", "customers:write"];
 
 vi.mock("@/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -20,7 +23,7 @@ describe("DocumentsPanel", () => {
       data: { count: 0, next: null, previous: null, results: [] },
     });
 
-    render(<DocumentsPanel ownerType="customer" ownerId="cust-1" />);
+    renderWithApp(<DocumentsPanel ownerType="customer" ownerId="cust-1" />, { permissions: WRITE });
 
     await waitFor(() => expect(screen.getByText("Sin documentos registrados todavía.")).toBeInTheDocument());
     expect(apiClient.get).toHaveBeenCalledWith("/documents/", {
@@ -52,7 +55,7 @@ describe("DocumentsPanel", () => {
       },
     });
 
-    render(<DocumentsPanel ownerType="customer" ownerId="cust-1" />);
+    renderWithApp(<DocumentsPanel ownerType="customer" ownerId="cust-1" />, { permissions: WRITE });
 
     await waitFor(() => expect(screen.getByText("Contrato.pdf")).toBeInTheDocument());
   });
@@ -77,7 +80,7 @@ describe("DocumentsPanel", () => {
       },
     });
 
-    render(<DocumentsPanel ownerType="customer" ownerId="cust-1" />);
+    renderWithApp(<DocumentsPanel ownerType="customer" ownerId="cust-1" />, { permissions: WRITE });
     await waitFor(() => expect(screen.getByText("Sin documentos registrados todavía.")).toBeInTheDocument());
 
     const file = new File(["contenido"], "prueba.pdf", { type: "application/pdf" });
@@ -92,5 +95,26 @@ describe("DocumentsPanel", () => {
         expect.objectContaining({ headers: { "Content-Type": "multipart/form-data" } })
       )
     );
+  });
+
+  it("después de subir limpia el selector de archivo y recarga la lista", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: {} });
+    renderWithApp(<DocumentsPanel ownerType="customer" ownerId="cust-1" />, { permissions: WRITE });
+    await screen.findByText("Sin documentos registrados todavía.");
+
+    fireEvent.change(screen.getByLabelText("Archivo"), { target: { files: [new File(["x"], "a.pdf")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Subir documento" }));
+
+    await waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "Subir documento" })).toBeDisabled();
+  });
+
+  it("solo lectura: lista los documentos pero no ofrece subir", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
+    renderWithApp(<DocumentsPanel ownerType="case" ownerId="case-1" />, { permissions: ["legal:read"] });
+
+    await screen.findByText("Sin documentos registrados todavía.");
+    expect(screen.queryByLabelText("Archivo")).not.toBeInTheDocument();
   });
 });

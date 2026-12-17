@@ -1,326 +1,195 @@
+import { CreditCard, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { listAppointments } from "@/features/appointments/api";
-import { getCustomer, listCustomers } from "@/features/customers/api";
-import { methodLabel, paymentStatusLabel } from "@/features/payments/labels";
-import { createPayment, listPayments, refundPayment } from "@/features/payments/api";
-import type { Appointment } from "@/types/appointment";
-import type { Customer } from "@/types/customer";
-import type { Payment, PaymentMethod } from "@/types/payment";
+import { Button } from "@/components/ui/Button";
+import { ConfirmActionDialog } from "@/components/ui/ConfirmActionDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { Table, Td, Th, Tr } from "@/components/ui/Table";
+import type { PickedCustomer } from "@/features/appointments/CustomerPicker";
+import { useAuth } from "@/features/auth/useAuth";
+import { getCustomer } from "@/features/customers/api";
+import { listPayments, refundPayment } from "@/features/payments/api";
+import { methodLabel } from "@/features/payments/labels";
+import { PaymentStatusBadge } from "@/features/payments/PaymentStatusBadge";
+import { RegisterPaymentCard } from "@/features/payments/RegisterPaymentCard";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { formatDateEs, parseISODate } from "@/lib/dates";
+import { errorMessage } from "@/lib/errors";
+import { formatCurrency } from "@/lib/format";
+import type { Payment } from "@/types/payment";
 
-const METHOD_OPTIONS: PaymentMethod[] = ["cash", "transfer", "card", "other"];
+const CUSTOMER_PARAM = "customer";
 
 function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString("es-EC", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return new Date(value).toLocaleString("es-EC", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function PaymentsPage() {
-  const [searchParams] = useSearchParams();
-  const preselectedCustomerId = searchParams.get("customer");
+  const { can, organization } = useAuth();
+  const canWrite = can("payments:write");
+  const currency = organization?.currency;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const customerParam = searchParams.get(CUSTOMER_PARAM);
 
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [listError, setListError] = useState<string | null>(null);
-  const [refundingId, setRefundingId] = useState<string | null>(null);
 
-  const [customerQuery, setCustomerQuery] = useState("");
-  const [customerResults, setCustomerResults] = useState<Customer[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
-  const [customerAppointments, setCustomerAppointments] = useState<Appointment[]>([]);
-  const [appointmentId, setAppointmentId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<PaymentMethod>("cash");
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const fetchPayments = useCallback(async () => {
-    setLoading(true);
-    setListError(null);
-    try {
-      const data = await listPayments({
-        page,
-        status: statusFilter || undefined,
-        customer: selectedCustomer?.id ?? preselectedCustomerId ?? undefined,
-      });
-      setPayments(data.results);
-      setCount(data.count);
-    } catch {
-      setListError("No se pudo cargar la lista de pagos.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, statusFilter, selectedCustomer, preselectedCustomerId]);
-
+  // El cliente elegido filtra el historial y es a quien se le registra el pago.
+  const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   useEffect(() => {
-    fetchPayments();
-  }, [fetchPayments]);
+    if (!customerParam) return;
+    let active = true;
+    getCustomer(customerParam)
+      .then((found) => active && setCustomer({ id: found.id, label: found.full_name }))
+      .catch(() => active && setCustomer(null));
+    return () => {
+      active = false;
+    };
+  }, [customerParam]);
 
-  useEffect(() => {
-    if (!preselectedCustomerId) return;
-    getCustomer(preselectedCustomerId)
-      .then(setSelectedCustomer)
-      .catch(() => setFormError("No se pudo cargar el cliente indicado."));
-  }, [preselectedCustomerId]);
-
-  useEffect(() => {
-    if (!selectedCustomer) {
-      setCustomerAppointments([]);
-      return;
-    }
-    listAppointments({ customer: selectedCustomer.id })
-      .then((data) => setCustomerAppointments(data.results))
-      .catch(() => setCustomerAppointments([]));
-  }, [selectedCustomer]);
-
-  async function handleSearchCustomers() {
-    if (!customerQuery.trim()) return;
-    try {
-      const data = await listCustomers({ q: customerQuery });
-      setCustomerResults(data.results);
-    } catch {
-      setFormError("No se pudo buscar clientes.");
-    }
-  }
-
-  function handleSelectCustomer(customer: Customer) {
-    setSelectedCustomer(customer);
-    setCustomerResults([]);
-    setCustomerQuery("");
-    setAppointmentId("");
+  function changeCustomer(picked: PickedCustomer | null) {
+    setCustomer(picked);
     setPage(1);
+    // Quitar el cliente también lo quita de la URL: antes el historial seguía filtrado por él.
+    setSearchParams(picked ? { [CUSTOMER_PARAM]: picked.id } : {}, { replace: true });
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setFormError(null);
+  const customerId = customer?.id ?? customerParam ?? undefined;
+  const loader = useCallback(() => listPayments({ page, status: statusFilter || undefined, customer: customerId }), [page, statusFilter, customerId]);
+  const [state, reload] = useAsyncResource(loader);
 
-    if (!selectedCustomer) {
-      setFormError("Selecciona un cliente antes de registrar el pago.");
-      return;
-    }
-    if (!amount || Number(amount) <= 0) {
-      setFormError("Ingresa un monto mayor a cero.");
-      return;
-    }
+  const [toRefund, setToRefund] = useState<Payment | null>(null);
+  const [refunding, setRefunding] = useState(false);
+  const [refundError, setRefundError] = useState<string | null>(null);
 
-    setSubmitting(true);
+  async function confirmRefund() {
+    if (!toRefund) return;
+    setRefunding(true);
+    setRefundError(null);
     try {
-      await createPayment({
-        customer_id: selectedCustomer.id,
-        appointment_id: appointmentId || null,
-        amount,
-        method,
-      });
-      setAmount("");
-      setAppointmentId("");
-      setPage(1);
-      await fetchPayments();
-    } catch {
-      setFormError("No se pudo registrar el pago.");
+      await refundPayment(toRefund.id);
+      setToRefund(null);
+      reload();
+    } catch (error) {
+      setRefundError(errorMessage(error, "No se pudo reembolsar el pago."));
     } finally {
-      setSubmitting(false);
+      setRefunding(false);
     }
   }
-
-  async function handleRefund(payment: Payment) {
-    setRefundingId(payment.id);
-    try {
-      await refundPayment(payment.id);
-      await fetchPayments();
-    } catch {
-      setListError("No se pudo reembolsar el pago.");
-    } finally {
-      setRefundingId(null);
-    }
-  }
-
-  const totalPages = Math.max(1, Math.ceil(count / 20));
 
   return (
-    <div>
-      <h1>Pagos</h1>
+    <>
+      <PageHeader title="Pagos" description="Cobros registrados por cliente y cita, con su estado y reembolsos." />
 
-      <section aria-labelledby="register-payment-heading">
-        <h2 id="register-payment-heading">Registrar pago</h2>
-        {formError && (
-          <p className="form-error" role="alert">
-            {formError}
-          </p>
-        )}
+      <div className="flex flex-col gap-6">
+        {canWrite && <RegisterPaymentCard customer={customer} onCustomerChange={changeCustomer} onRegistered={reload} />}
 
-        {selectedCustomer ? (
-          <div className="toolbar">
-            <span>
-              Cliente: <strong>{selectedCustomer.full_name}</strong>
-            </span>
-            <button type="button" onClick={() => setSelectedCustomer(null)}>
-              Cambiar cliente
-            </button>
+        <section aria-labelledby="payments-list-heading" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="payments-list-heading" className="m-0 text-lg font-semibold text-ink">
+                Historial
+              </h2>
+              {customer && (
+                <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+                  Pagos de <strong className="text-ink">{customer.label}</strong>
+                  <Button variant="ghost" size="sm" onClick={() => changeCustomer(null)}>
+                    <X className="size-4" aria-hidden="true" />
+                    Ver todos
+                  </Button>
+                </p>
+              )}
+            </div>
+            <div className="w-56">
+              <Field label="Estado">
+                {(control) => (
+                  <select
+                    {...control}
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setPage(1);
+                      setStatusFilter(e.target.value);
+                    }}
+                  >
+                    <option value="">Todos</option>
+                    <option value="paid">Pagado</option>
+                    <option value="refunded">Reembolsado</option>
+                  </select>
+                )}
+              </Field>
+            </div>
           </div>
-        ) : (
-          <div className="toolbar">
-            <input
-              type="search"
-              placeholder="Buscar cliente por nombre, documento, teléfono o email"
-              value={customerQuery}
-              onChange={(e) => setCustomerQuery(e.target.value)}
-              aria-label="Buscar cliente para registrar pago"
-            />
-            <button type="button" onClick={handleSearchCustomers}>
-              Buscar
-            </button>
-          </div>
-        )}
 
-        {customerResults.length > 0 && (
-          <ul className="notification-list">
-            {customerResults.map((customer) => (
-              <li key={customer.id} className="notification-item">
-                <button type="button" onClick={() => handleSelectCustomer(customer)}>
-                  {customer.full_name} {customer.document_number ? `· ${customer.document_number}` : ""}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+          <ResourceView state={state} errorTitle="No se pudo cargar la lista de pagos" onRetry={reload} skeletonClassName="h-64">
+            {(data) =>
+              data.results.length === 0 ? (
+                <EmptyState icon={CreditCard} compact title="No hay pagos registrados todavía." />
+              ) : (
+                <>
+                  <Table caption="Historial de pagos">
+                    <thead>
+                      <tr>
+                        <Th>Cliente</Th>
+                        <Th>Cita</Th>
+                        <Th className="text-right">Monto</Th>
+                        <Th>Método</Th>
+                        <Th>Estado</Th>
+                        <Th>Registrado</Th>
+                        {canWrite && <Th className="text-right">Acciones</Th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.results.map((payment) => (
+                        <Tr key={payment.id}>
+                          <Td className="font-semibold">{payment.customer_name}</Td>
+                          <Td className="whitespace-nowrap">{payment.appointment_date ? formatDateEs(parseISODate(payment.appointment_date)) : "—"}</Td>
+                          <Td className="whitespace-nowrap text-right tabular-nums">{formatCurrency(payment.amount, currency)}</Td>
+                          <Td>{methodLabel(payment.method)}</Td>
+                          <Td>
+                            <PaymentStatusBadge status={payment.status} />
+                          </Td>
+                          <Td className="whitespace-nowrap text-muted">{formatDateTime(payment.created_at)}</Td>
+                          {canWrite && (
+                            <Td className="text-right">
+                              {payment.status === "paid" && (
+                                <Button size="sm" variant="ghost" onClick={() => setToRefund(payment)}>
+                                  Reembolsar
+                                </Button>
+                              )}
+                            </Td>
+                          )}
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                  <Pagination page={page} count={data.count} onPageChange={setPage} itemsLabel="pagos" />
+                </>
+              )
+            }
+          </ResourceView>
+        </section>
+      </div>
 
-        {selectedCustomer && (
-          <form className="auth-form" onSubmit={handleSubmit}>
-            <label htmlFor="payment-appointment">Cita relacionada (opcional)</label>
-            <select
-              id="payment-appointment"
-              value={appointmentId}
-              onChange={(e) => setAppointmentId(e.target.value)}
-            >
-              <option value="">Sin cita asociada</option>
-              {customerAppointments.map((appt) => (
-                <option key={appt.id} value={appt.id}>
-                  {appt.appointment_date} {appt.start_time} — {appt.status}
-                </option>
-              ))}
-            </select>
-
-            <label htmlFor="payment-amount">Monto</label>
-            <input
-              id="payment-amount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              required
-            />
-
-            <label htmlFor="payment-method">Método</label>
-            <select
-              id="payment-method"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-            >
-              {METHOD_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {methodLabel(option)}
-                </option>
-              ))}
-            </select>
-
-            <button type="submit" disabled={submitting}>
-              {submitting ? "Registrando..." : "Registrar pago"}
-            </button>
-          </form>
-        )}
-      </section>
-
-      <section aria-labelledby="payments-list-heading">
-        <div className="toolbar">
-          <h2 id="payments-list-heading">Historial</h2>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setPage(1);
-              setStatusFilter(e.target.value);
-            }}
-            aria-label="Filtrar por estado"
-          >
-            <option value="">Todos los estados</option>
-            <option value="paid">Pagado</option>
-            <option value="refunded">Reembolsado</option>
-          </select>
-        </div>
-
-        {listError && (
-          <p className="form-error" role="alert">
-            {listError}
-          </p>
-        )}
-        {loading && <p>Cargando...</p>}
-        {!loading && payments.length === 0 && <p>No hay pagos registrados todavía.</p>}
-
-        {!loading && payments.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Cita</th>
-                <th>Monto</th>
-                <th>Método</th>
-                <th>Estado</th>
-                <th>Fecha</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payments.map((payment) => (
-                <tr key={payment.id}>
-                  <td>{payment.customer_name}</td>
-                  <td>{payment.appointment_date ?? "—"}</td>
-                  <td>{payment.amount}</td>
-                  <td>{methodLabel(payment.method)}</td>
-                  <td>
-                    <span className={`badge badge-status-${payment.status}`}>
-                      {paymentStatusLabel(payment.status)}
-                    </span>
-                  </td>
-                  <td>{formatDateTime(payment.created_at)}</td>
-                  <td>
-                    {payment.status === "paid" && (
-                      <button
-                        type="button"
-                        onClick={() => handleRefund(payment)}
-                        disabled={refundingId === payment.id}
-                      >
-                        Reembolsar
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        <div className="pagination">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Anterior
-          </button>
-          <span>
-            Página {page} de {totalPages}
-          </span>
-          <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Siguiente
-          </button>
-        </div>
-      </section>
-    </div>
+      {toRefund && (
+        <ConfirmActionDialog
+          title="Reembolsar pago"
+          message={`Se reembolsarán ${formatCurrency(toRefund.amount, currency)} (${methodLabel(toRefund.method)}) a ${toRefund.customer_name}. El pago quedará como «Reembolsado» y no se puede deshacer.`}
+          confirmLabel="Reembolsar"
+          busyLabel="Reembolsando..."
+          busy={refunding}
+          error={refundError}
+          onConfirm={() => void confirmRefund()}
+          onClose={() => {
+            setToRefund(null);
+            setRefundError(null);
+          }}
+        />
+      )}
+    </>
   );
 }

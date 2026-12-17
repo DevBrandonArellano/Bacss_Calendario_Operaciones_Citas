@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Bell,
   Bike,
   Briefcase,
@@ -37,6 +38,7 @@ export const CORE_SECTIONS: NavSection[] = [
       { to: "/citas", label: "Agenda", icon: CalendarDays },
       { to: "/clientes", label: "Clientes", icon: Users },
       { to: "/pagos", label: "Pagos", icon: CreditCard },
+      { to: "/reportes", label: "Reportes", icon: BarChart3 },
     ],
   },
   {
@@ -99,7 +101,6 @@ export const UTILITY_SECTION: NavSection = {
 const EXTRA_PAGE_TITLES: Record<string, string> = {
   "/citas/nueva": "Nueva cita",
   "/clientes/nuevo": "Nuevo cliente",
-  "/reportes": "Reportes",
 };
 
 const ALL_MENU_ITEMS: NavItem[] = [

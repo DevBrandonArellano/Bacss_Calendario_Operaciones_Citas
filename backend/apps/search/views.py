@@ -72,6 +72,8 @@ class GlobalSearchView(APIView):
                 "id": str(a.id),
                 "label": f"Cita {a.appointment_date} · {a.customer.full_name}",
                 "detail": a.status,
+                # La agenda abre una cita por su fecha + id (`/citas?date=…&appointment=…`).
+                "date": a.appointment_date.isoformat(),
             }
             for a in matches
         ]

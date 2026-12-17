@@ -4,12 +4,24 @@ import type { Notification } from "@/types/notification";
 
 export interface NotificationListParams {
   page?: number;
+  /** Solo las no leídas (`?unread=true` en el backend). */
+  unread?: boolean;
+}
+
+/** Evento de ventana para que la campana de la barra superior recalcule su contador. */
+export const NOTIFICATIONS_CHANGED_EVENT = "notifications:changed";
+
+export function announceNotificationsChanged(): void {
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
 }
 
 export async function listNotifications(
   params: NotificationListParams = {}
 ): Promise<Paginated<Notification>> {
-  const response = await apiClient.get<Paginated<Notification>>("/notifications/", { params });
+  const { unread, ...rest } = params;
+  const response = await apiClient.get<Paginated<Notification>>("/notifications/", {
+    params: unread ? { ...rest, unread: "true" } : rest,
+  });
   return response.data;
 }
 

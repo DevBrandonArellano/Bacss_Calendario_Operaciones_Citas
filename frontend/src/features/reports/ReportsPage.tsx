@@ -1,220 +1,195 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { CalendarCheck, CalendarX, DollarSign, UserPlus } from "lucide-react";
+import { useCallback, useState, type FormEvent } from "react";
 
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { StatCard } from "@/components/ui/StatCard";
+import { Table, Td, Th, Tr } from "@/components/ui/Table";
 import { useAuth } from "@/features/auth/useAuth";
 import { getGeneralReport, getModuleReport } from "@/features/reports/api";
+import { MODULE_LABELS, defaultReportRange, rangeError, statusBars, summarizeModuleReport } from "@/features/reports/reportRules";
+import { SimpleBarChart } from "@/features/reports/SimpleBarChart";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { cn } from "@/lib/cn";
+import { formatDateEs, parseISODate } from "@/lib/dates";
+import { formatCurrency } from "@/lib/format";
 import { STATUS_LABELS } from "@/types/appointment";
-import type { GeneralReport } from "@/types/report";
 
-const MODULE_LABELS: Record<string, string> = {
-  moto: "Taller de motos",
-  laboratory: "Laboratorio clínico",
-  store: "Tienda / lanzamientos",
-  legal: "Legal",
-};
-
-function humanizeKey(key: string): string {
-  return key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+interface Range {
+  dateFrom: string;
+  dateTo: string;
 }
 
-function ReportValue({ value }: { value: unknown }) {
-  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-    return <ReportObject data={value as Record<string, unknown>} />;
-  }
-  if (Array.isArray(value)) {
-    return (
-      <ul>
-        {value.map((item, index) => (
-          <li key={index}>
-            {typeof item === "object" && item !== null ? <ReportObject data={item as Record<string, unknown>} /> : String(item)}
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return <>{String(value)}</>;
+function rangeText({ dateFrom, dateTo }: Range): string {
+  return `${formatDateEs(parseISODate(dateFrom))} al ${formatDateEs(parseISODate(dateTo))}`;
 }
 
-function ReportObject({ data }: { data: Record<string, unknown> }) {
+function ModuleReportPanel({ code, range, currency }: { code: string; range: Range; currency?: string }) {
+  const loader = useCallback(() => getModuleReport(code, range.dateFrom, range.dateTo), [code, range]);
+  const [state, reload] = useAsyncResource(loader);
+  const title = MODULE_LABELS[code] ?? code;
+
   return (
-    <dl>
-      {Object.entries(data).map(([key, value]) => (
-        <div key={key} className="toolbar">
-          <dt>{humanizeKey(key)}:</dt>
-          <dd>
-            <ReportValue value={value} />
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <ResourceView state={state} errorTitle="No se pudo cargar el reporte del módulo" onRetry={reload} skeletonClassName="h-48">
+      {(report) => {
+        const summary = summarizeModuleReport(code, report);
+        if (!summary) return <p className="m-0 text-sm text-muted">Este módulo todavía no tiene un reporte que mostrar.</p>;
+        return (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_2fr]">
+            <div className="flex flex-col gap-4">
+              <Card className="p-5">
+                <p className="m-0 text-sm font-medium text-muted">{summary.entityLabel}</p>
+                <p className="m-0 text-3xl font-bold text-ink tabular-nums">{summary.total}</p>
+              </Card>
+              {summary.closed !== null && (
+                <Card className="p-5">
+                  <p className="m-0 text-sm font-medium text-muted">Cerrados</p>
+                  <p className="m-0 text-3xl font-bold text-ink tabular-nums">{summary.closed}</p>
+                </Card>
+              )}
+              {summary.revenue !== null && (
+                <Card className="p-5">
+                  <p className="m-0 text-sm font-medium text-muted">Ingresos</p>
+                  <p className="m-0 text-3xl font-bold text-ink tabular-nums">{formatCurrency(summary.revenue, currency)}</p>
+                </Card>
+              )}
+            </div>
+            <SimpleBarChart title={`${title}: ${summary.entityLabel.toLowerCase()} por estado`} data={summary.bars} />
+          </div>
+        );
+      }}
+    </ResourceView>
   );
 }
 
-function isoDaysAgo(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return date.toISOString().slice(0, 10);
-}
-
 export function ReportsPage() {
-  const { activeModules, modulesLoaded } = useAuth();
-  const [dateFrom, setDateFrom] = useState(isoDaysAgo(30));
-  const [dateTo, setDateTo] = useState(isoDaysAgo(0));
-  const [report, setReport] = useState<GeneralReport | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { activeModules, modulesLoaded, organization } = useAuth();
+  const currency = organization?.currency;
 
+  // Las fechas editadas solo se aplican con «Aplicar», para no consultar con fechas a medio escribir.
+  const [draft, setDraft] = useState<Range>(() => defaultReportRange());
+  const [range, setRange] = useState<Range>(draft);
+  const [submitted, setSubmitted] = useState(false);
+  const draftError = submitted ? rangeError(draft.dateFrom, draft.dateTo) : null;
+
+  const loader = useCallback(() => getGeneralReport(range.dateFrom, range.dateTo), [range]);
+  const [state, reload] = useAsyncResource(loader);
   const [moduleCode, setModuleCode] = useState<string | null>(null);
-  const [moduleReport, setModuleReport] = useState<Record<string, unknown> | null>(null);
-  const [moduleError, setModuleError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getGeneralReport(dateFrom, dateTo);
-      setReport(data);
-    } catch {
-      setError("No se pudo cargar el reporte.");
-    } finally {
-      setLoading(false);
-    }
-  }, [dateFrom, dateTo]);
-
-  // Carga inicial únicamente. Cambiar las fechas NO refresca solo: lo hace el
-  // botón "Aplicar", para no pegarle a la API con fechas a medio escribir.
-  // `loadRef` mantiene la última versión de `load` sin re-disparar el efecto.
-  const loadRef = useRef(load);
-  loadRef.current = load;
-  useEffect(() => {
-    loadRef.current();
-  }, []);
-
-  async function handleModuleReport(code: string) {
-    setModuleCode(code);
-    setModuleError(null);
-    setModuleReport(null);
-    try {
-      const data = await getModuleReport(code, dateFrom, dateTo);
-      setModuleReport(data);
-    } catch {
-      setModuleError("No se pudo cargar el reporte del módulo.");
-    }
+  function apply(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (rangeError(draft.dateFrom, draft.dateTo)) return;
+    setSubmitted(false);
+    setRange({ ...draft });
   }
 
   return (
-    <div>
-      <h1>Reportes</h1>
+    <>
+      <PageHeader title="Reportes" description={`Del ${rangeText(range)}.`} />
 
-      <div className="toolbar">
-        <label htmlFor="date-from">Desde</label>
-        <input id="date-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-        <label htmlFor="date-to">Hasta</label>
-        <input id="date-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-        <button type="button" onClick={load}>
-          Aplicar
-        </button>
-        <Link to="/dashboard">Volver al dashboard</Link>
-      </div>
-
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
-      )}
-      {loading && <p>Cargando...</p>}
-
-      {!loading && report && (
-        <>
-          <div className="stat-tiles">
-            <div className="stat-tile">
-              <span className="stat-tile-label">Citas totales</span>
-              <span className="stat-tile-value">{report.appointments.total}</span>
-            </div>
-            <div className="stat-tile">
-              <span className="stat-tile-label">Tasa de cancelación</span>
-              <span className="stat-tile-value">{Math.round(report.cancellations.rate * 100)}%</span>
-            </div>
-            {report.customers && (
-              <div className="stat-tile">
-                <span className="stat-tile-label">Clientes nuevos</span>
-                <span className="stat-tile-value">{report.customers.new}</span>
-              </div>
-            )}
-            {report.revenue && (
-              <div className="stat-tile">
-                <span className="stat-tile-label">Ingresos</span>
-                <span className="stat-tile-value">{report.revenue.total}</span>
-              </div>
-            )}
+      <Card className="mb-6">
+        <form onSubmit={apply} noValidate aria-label="Rango del reporte" className="flex flex-wrap items-end gap-4">
+          <div className="w-44">
+            <Field label="Desde" error={draftError}>
+              {(control) => <input {...control} type="date" value={draft.dateFrom} onChange={(e) => setDraft({ ...draft, dateFrom: e.target.value })} />}
+            </Field>
           </div>
+          <div className="w-44">
+            <Field label="Hasta">
+              {(control) => <input {...control} type="date" value={draft.dateTo} onChange={(e) => setDraft({ ...draft, dateTo: e.target.value })} />}
+            </Field>
+          </div>
+          <Button variant="primary" type="submit" className={draftError ? "mb-6" : undefined}>
+            Aplicar
+          </Button>
+        </form>
+      </Card>
 
-          <h2>Citas por estado</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Estado</th>
-                <th>Cantidad</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(report.appointments.by_status).map(([statusCode, count]) => (
-                <tr key={statusCode}>
-                  <td>{STATUS_LABELS[statusCode as keyof typeof STATUS_LABELS] ?? statusCode}</td>
-                  <td>{count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <ResourceView state={state} errorTitle="No se pudo cargar el reporte" onRetry={reload} skeletonClassName="h-72">
+        {(report) => (
+          <div className="flex flex-col gap-6">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard label="Citas totales" value={report.appointments.total} icon={CalendarCheck} />
+              <StatCard
+                label="Tasa de cancelación"
+                value={`${Math.round(report.cancellations.rate * 100)}%`}
+                icon={CalendarX}
+                detail={`${report.cancellations.cancelled} canceladas · ${report.cancellations.no_show} no asistieron`}
+              />
+              {report.customers && <StatCard label="Clientes nuevos" value={report.customers.new} icon={UserPlus} />}
+              {report.revenue && <StatCard label="Ingresos" value={formatCurrency(report.revenue.total, currency)} icon={DollarSign} />}
+            </div>
 
-          {report.productivity && report.productivity.length > 0 && (
-            <>
-              <h2>Productividad</h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Profesional</th>
-                    <th>Citas completadas</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.productivity.map((row) => (
-                    <tr key={row.employee_id}>
-                      <td>{row.employee_name}</td>
-                      <td>{row.completed}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-        </>
-      )}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <SimpleBarChart
+                title="Citas por estado"
+                data={statusBars(report.appointments.by_status, STATUS_LABELS)}
+                emptyMessage="No hubo citas en este rango."
+              />
+              {report.productivity && (
+                <Card>
+                  <h2 className="m-0 mb-4 text-base font-semibold text-ink">Productividad</h2>
+                  {report.productivity.length === 0 ? (
+                    <p className="m-0 rounded-xl bg-subtle px-4 py-6 text-center text-sm text-muted">Nadie completó citas en este rango.</p>
+                  ) : (
+                    <Table caption="Citas completadas por profesional">
+                      <thead>
+                        <tr>
+                          <Th>Profesional</Th>
+                          <Th className="text-right">Citas completadas</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.productivity.map((row) => (
+                          <Tr key={row.employee_id}>
+                            <Td>{row.employee_name}</Td>
+                            <Td className="text-right tabular-nums">{row.completed}</Td>
+                          </Tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  )}
+                </Card>
+              )}
+            </div>
+          </div>
+        )}
+      </ResourceView>
 
       {modulesLoaded && activeModules.length > 0 && (
-        <>
-          <h2>Reportes por módulo</h2>
-          <div className="toolbar">
-            {activeModules.map((code) => (
-              <button key={code} type="button" onClick={() => handleModuleReport(code)}>
-                {MODULE_LABELS[code] ?? code}
-              </button>
-            ))}
-          </div>
-
-          {moduleError && (
-            <p role="alert" className="form-error">
-              {moduleError}
-            </p>
-          )}
-          {moduleCode && moduleReport && (
-            <div>
-              <h3>{MODULE_LABELS[moduleCode] ?? moduleCode}</h3>
-              <ReportObject data={moduleReport} />
+        <section aria-labelledby="module-reports-heading" className="mt-8 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="module-reports-heading" className="m-0 text-lg font-semibold text-ink">
+              Reportes por módulo
+            </h2>
+            <div role="group" aria-label="Módulo" className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
+              {activeModules.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={moduleCode === code}
+                  onClick={() => setModuleCode(code)}
+                  className={cn(
+                    "min-h-8 rounded-lg border-0 px-3 py-1 text-sm font-medium shadow-none",
+                    moduleCode === code ? "bg-brand text-on-brand hover:bg-brand-hover" : "bg-transparent text-muted hover:bg-subtle hover:text-ink"
+                  )}
+                >
+                  {MODULE_LABELS[code] ?? code}
+                </button>
+              ))}
             </div>
+          </div>
+          {moduleCode ? (
+            <ModuleReportPanel key={moduleCode} code={moduleCode} range={range} currency={currency} />
+          ) : (
+            <p className="m-0 text-sm text-muted">Elige un módulo para ver su reporte en el mismo rango de fechas.</p>
           )}
-        </>
+        </section>
       )}
-    </div>
+    </>
   );
 }

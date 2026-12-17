@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/api/client";
 import { CaseDetailPage } from "@/features/legal/CaseDetailPage";
+import { renderWithApp } from "@/test-support/renderWithApp";
 
 vi.mock("@/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -35,13 +35,7 @@ function mockGetByUrl(overrides: Record<string, unknown> = {}) {
 }
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/legal/casos/case-1"]}>
-      <Routes>
-        <Route path="/legal/casos/:id" element={<CaseDetailPage />} />
-      </Routes>
-    </MemoryRouter>
-  );
+  return renderWithApp(<CaseDetailPage />, { route: "/legal/casos/case-1", path: "/legal/casos/:id", permissions: ["legal:read", "legal:write"] });
 }
 
 describe("CaseDetailPage", () => {
