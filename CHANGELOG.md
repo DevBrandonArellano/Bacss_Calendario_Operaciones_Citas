@@ -56,6 +56,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Fixed
 
+- **Al iniciar sesión con otra cuenta sin haber cerrado la anterior, la app seguía mostrando el nombre, el menú de módulos y los permisos de la cuenta previa** (los datos sí eran los de la cuenta nueva, porque el servidor filtra por empresa). Ahora cada inicio de sesión recarga empresa, perfil y permisos.
 - **Tienda: el detalle de un pedido mostraba el identificador interno de cada producto** en lugar de su nombre.
 - **Laboratorio: si registrar una muestra o un resultado fallaba, se borraba lo escrito**; ahora se conserva y se muestra el motivo. El estado de la muestra aparece traducido.
 - **Legal:** la cronología mostraba los códigos internos de los eventos del sistema (`status_change`, `'in_review'`); ahora se leen «Cambio de estado: de En revisión a Activo». La fecha de una audiencia se envía con la zona horaria del navegador.
@@ -84,6 +85,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Changed
 
+- **Paleta neutra:** el morado/índigo de botones, menú y enlaces se cambió por un grafito neutro, y el modo oscuro deja el azul marino por grises. Los estados «En proceso» y los avisos informativos pasan a verde azulado. Todos los contrastes siguen cumpliendo WCAG AA.
 - La API de horarios (`/api/schedules/`) admite filtros `branch`, `employee`, `weekday` e `is_break`; la de bloqueos (`/api/availability-blocks/`), `branch`, `employee`, `reason` y rangos de fecha (`date__gte`, `date__lte`).
 - Paleta y estilo visual unificados (claro y oscuro) con colores de estado de cita consistentes en toda la aplicación; revisada con una auditoría automática de accesibilidad sin hallazgos. Dos grises/fondos se ajustaron respecto a la propuesta para alcanzar el contraste mínimo.
 - La respuesta de la API de citas incluye ahora los nombres del cliente, servicio, profesional y sucursal; la lista de notificaciones admite `?unread=true`; nuevo `GET /api/users/me/` y `PATCH /api/appointments/{id}/notes/`.

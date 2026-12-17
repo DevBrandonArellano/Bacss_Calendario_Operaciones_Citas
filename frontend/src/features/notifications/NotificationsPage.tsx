@@ -20,7 +20,7 @@ import type { Notification, NotificationStatus } from "@/types/notification";
 
 const STATUS_STYLE: Record<NotificationStatus, string> = {
   queued: "bg-caution-soft text-caution",
-  sent: "bg-brand-soft text-brand",
+  sent: "bg-status-progress-soft text-status-progress-fg",
   failed: "bg-negative-soft text-negative",
   read: "bg-subtle text-muted",
 };

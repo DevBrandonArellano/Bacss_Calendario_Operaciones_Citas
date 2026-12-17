@@ -4,7 +4,7 @@ export type StatusTone = "neutral" | "info" | "warning" | "success" | "danger";
 
 const TONE_STYLE: Record<StatusTone, string> = {
   neutral: "bg-subtle text-muted",
-  info: "bg-brand-soft text-brand",
+  info: "bg-status-progress-soft text-status-progress-fg",
   warning: "bg-caution-soft text-caution",
   success: "bg-positive-soft text-positive",
   danger: "bg-negative-soft text-negative",

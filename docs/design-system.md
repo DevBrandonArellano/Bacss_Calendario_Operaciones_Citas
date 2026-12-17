@@ -17,21 +17,25 @@ Los tokens viven en `frontend/src/index.css`:
 
 Un componente **no necesita `dark:`**: los tokens cambian con el tema. Regla: ningún componente usa colores literales de Tailwind (`bg-white`, `text-gray-500`...).
 
-### Paleta (según la especificación de producto)
+### Paleta neutra (grafito, desde 2026-12-17)
+
+El primario índigo original (`#5145FF`, fondos oscuros azul marino) se sustituyó, a pedido del cliente, por una paleta **neutra en escala zinc**: botones grafito en claro y gris claro con texto oscuro en oscuro. Solo cambiaron tokens; ningún componente.
 
 | Token | Claro | Oscuro |
 |---|---|---|
-| Fondo (`page`) | `#F5F7FB` | `#0B1020` |
-| Navegación (`chrome`) | `#FFFFFF` | `#141B2F` |
-| Superficie (`surface`) | `#FFFFFF` | `#151D32` |
-| Elevada / secundaria (`raised`, `subtle`) | `#F1F5F9` | `#1C2742` |
-| Borde (`line`) | `#E2E8F0` | `#293653` |
-| Texto (`ink`) | `#0F172A` | `#F8FAFC` |
-| Texto secundario (`muted`) | `#5B6B82` ⚠ | `#A6B4CF` |
-| Primario (`brand`) | `#5145FF` | `#818CF8` (activo `#6366F1`) |
-| Primario suave (`brand-soft`) | `#ECEBFF` | `#222A54` ⚠ |
+| Fondo (`page`) | `#F6F6F7` | `#0E0E10` |
+| Navegación (`chrome`) | `#FFFFFF` | `#151517` |
+| Superficie (`surface`) | `#FFFFFF` | `#18181B` |
+| Elevada / secundaria (`raised`, `subtle`) | `#F4F4F5` | `#212124` |
+| Borde (`line`) | `#E4E4E7` | `#2E2E33` |
+| Texto (`ink`) | `#18181B` | `#FAFAFA` |
+| Texto secundario (`muted`) | `#5F5F69` | `#A1A1AA` |
+| Primario (`brand`) | `#27272A` (hover `#3F3F46`) | `#E4E4E7` (hover `#FAFAFA`) |
+| Texto sobre primario (`on-brand`) | `#FFFFFF` | `#18181B` |
+| Primario suave (`brand-soft`) | `#ECECEE` | `#2C2C30` |
+| Foco | `#52525B` | `#D4D4D8` |
 
-⚠ **Desviaciones deliberadas para cumplir WCAG AA** (medidas con la fórmula de luminancia y con axe-core): el gris secundario del tema claro propuesto (`#64748B`) da 4,34:1 sobre el fondo secundario, así que se usa `#5B6B82` (≥ 4,95:1); y el fondo suave del tema oscuro pasó de `#262F5E` a `#222A54` porque el texto primario sobre él daba 4,27:1.
+Contrastes medidos con la fórmula de luminancia WCAG: texto secundario ≥ 5,7:1 sobre cualquier fondo en ambos modos; botón primario 14,9:1 (claro) y 14,0:1 (oscuro); primario sobre su fondo suave 12,6:1 / 11,0:1; foco ≥ 7,7:1. El tono `info` de `ui/StatusBadge` ya no usa el primario (sería indistinguible de `neutral`): usa el verde azulado de «En proceso».
 
 ### Estados de cita
 
@@ -41,7 +45,7 @@ Cada estado tiene tres tokens por modo: `--status-X` (acento: barras y puntos, e
 |---|---|---|---|
 | Confirmada | `#22C55E` | `#16A34A` | check en círculo |
 | Pendiente / En espera | `#F59E0B` | `#D97706` | reloj / reloj de arena |
-| En proceso | `#818CF8` | `#4F46E5` | play |
+| En proceso | `#2DD4BF` | `#0D9488` | play |
 | Completada | `#38BDF8` | `#0284C7` | doble check |
 | Cancelada | `#F87171` | `#DC2626` | X en círculo |
 | No asistió (la «rechazada» del dominio) | `#EF4444` | `#B91C1C` | usuario tachado |
