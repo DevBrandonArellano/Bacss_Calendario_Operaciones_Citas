@@ -60,6 +60,22 @@ El color nunca es la única señal: cada estado también lleva icono y texto. El
 - Dashboard y formularios: **rejilla de 12 columnas** (4 indicadores 3+3+3+3; gráficos 8+4 y 4+8) con tarjetas de igual altura.
 - Escala tipográfica: título de página 30 px, sección 16-20 px, tarjeta 14-16 px, interfaz 14 px, auxiliar 12 px.
 
+## Escalado por pantalla (Apple y TV de sala, 2026-12-17)
+
+Toda la interfaz está en `rem`, así que escala moviendo solo la fuente raíz (`html` en `index.css`):
+
+| Pantalla (ancho CSS) | Ejemplos | Fuente raíz | Resultado |
+|---|---|---|---|
+| ≤ 1600 px | iPad (820–1366), MacBook Air/Pro (1440–1728) | 100 % (16 px, o lo que el usuario fije en el navegador) | sin cambios |
+| 1600–2880 px | iMac 24" (2240), iMac 27" / Studio Display (2560) | crece suave hasta ~18,5 px | 17,3 px en iMac 24", 17,9 px en 2560 |
+| ≥ 2880 px | TV 4K de 75" al 100 % (3840) | hasta ~24 px (tope 175 %) | 24,3 px: la interfaz ocupa la pantalla en proporción en vez de quedar diminuta y separada |
+
+- El contenido usa `max-w-[112rem]` (antes 1280 px fijos): como está en rem, el límite crece con la pantalla y los márgenes laterales se mantienen proporcionales.
+- Los breakpoints de Tailwind no se desplazan: las media queries en rem usan los 16 px iniciales, no la fuente de `html`.
+- **Agenda:** la rejilla calcula en «px de diseño» y pinta en rem (`pxToRem`); el clic en un hueco y el desplazamiento inicial convierten con `layoutScale()`. Verificado en 4K: una cita de 11:00 empieza exactamente en su línea horaria.
+- **iPad / táctil:** con `pointer: coarse`, campos y botones miden al menos 44 px (Apple HIG, WCAG 2.5.5) y los enlaces del menú lateral tienen más alto; alturas con `dvh` para que la barra de Safari no tape el contenido; `text-size-adjust: 100 %` evita que iOS agrande el texto al girar. Los campos usan 16 px o más, así Safari no hace zoom al enfocarlos.
+- Verificado en navegador a 820×1180 y 1180×820 (iPad), 1470×956 (MacBook Air), 2560×1440 (iMac) y 3840×2160 (TV 4K): sin desplazamiento horizontal de la página en ninguna pantalla.
+
 ## Componentes
 
 | Componente | Rol |

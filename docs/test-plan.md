@@ -63,3 +63,4 @@ Todo defecto encontrado (en desarrollo, revisión o en la auditoría de Fase 13)
 - **Regresiones con test previo a la corrección:** pedido de tienda que mostraba el UUID de la variante, formulario de laboratorio que se vaciaba aunque la acción fallara, eventos legales con códigos internos y fecha de audiencia sin zona horaria.
 - **Backend:** nombres legibles con `django_assert_max_num_queries` (sin N+1) y `?search=` parametrizado en motos, órdenes, pacientes, productos, variantes, pedidos y casos.
 - **Pendiente:** axe sobre estas pantallas y medir la cobertura del frontend (`@vitest/coverage-v8` no está instalado).
+- **Escalado por pantalla (2026-12-17):** pruebas unitarias de `pxToRem` y `layoutScale`; verificación en navegador en iPad (vertical y horizontal), MacBook Air, iMac 2560 y TV 4K 3840×2160 (alineación cita/hora en la Agenda, sin desplazamiento horizontal). La emulación de puntero táctil no se probó en un iPad real.

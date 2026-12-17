@@ -24,6 +24,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Added
 
+- **La interfaz escala según la pantalla:** en iMac y sobre todo en TV de sala (por ejemplo 75" en 4K) todo crece en proporción, en lugar de verse diminuto en una franja central con grandes espacios vacíos. MacBook e iPad conservan su tamaño. En iPad, botones y campos tienen tamaño táctil y la altura respeta la barra de Safari. La Agenda escala sin desalinear las citas.
 - **Todas las pantallas internas usan ya el nuevo diseño** (claro y oscuro, tablas legibles, estados de carga/vacío/error, acciones según permisos): además de las de abajo, pagos, notificaciones, reportes, búsqueda, documentos y tareas, y los módulos **Taller, Laboratorio, Tienda y Legal**. Se eliminó el CSS antiguo que había quedado sin uso.
 - **Búsqueda en vez de listas recortadas:** al registrar un pago, una moto, una orden de trabajo, un pedido de laboratorio, un pedido de tienda o un caso legal, el cliente, la moto, el paciente o el producto se buscan escribiendo (antes las listas solo ofrecían los primeros 20). Las listas de motos, órdenes, pacientes, productos, pedidos y casos también tienen buscador.
 - **Nombres en lugar de códigos internos:** las órdenes de trabajo muestran placa y dueño; los pedidos de laboratorio, paciente y profesional que solicita; los pedidos de tienda, cliente, sucursal y el producto de cada línea; los casos legales, cliente y abogado responsable, y en la cronología quién registró cada evento.

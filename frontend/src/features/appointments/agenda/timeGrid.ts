@@ -2,6 +2,24 @@ import type { Schedule } from "@/types/schedule";
 
 /** Escala vertical de la rejilla: 1 hora = 72 px, así 30 min = 36 px y 2 h = 144 px. */
 export const PIXELS_PER_MINUTE = 1.2;
+
+/** Tamaño de fuente raíz con el que se diseñaron las medidas en px de la rejilla. */
+const DESIGN_ROOT_FONT_PX = 16;
+
+/**
+ * Las posiciones se calculan en «px de diseño» y se pintan en rem: así la rejilla crece con la
+ * fuente raíz, que se agranda en pantallas grandes (iMac, TV), igual que el resto de la interfaz.
+ */
+export function pxToRem(px: number): string {
+  return `${px / DESIGN_ROOT_FONT_PX}rem`;
+}
+
+/** Factor entre px reales y px de diseño (1 con la fuente raíz de 16 px; 1,5 con 24 px). */
+export function layoutScale(): number {
+  if (typeof window === "undefined") return 1;
+  const rootFont = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(rootFont) && rootFont > 0 ? rootFont / DESIGN_ROOT_FONT_PX : 1;
+}
 export const MIN_BLOCK_HEIGHT = 22;
 
 const MINUTES_PER_HOUR = 60;

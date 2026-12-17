@@ -265,6 +265,30 @@
 
 /* Estilos de las pantallas aún no migradas a Tailwind. Van en la capa
    `components` para que cualquier utilidad de Tailwind los pueda sobreescribir. */
+/* Escalado por tamaño de pantalla. Toda la interfaz está en rem (Tailwind), así que basta con
+   mover la fuente raíz: hasta 1600 px de ancho (MacBook, iPad, monitores comunes) queda en el
+   tamaño del navegador (100 %, respeta la preferencia del usuario); en iMac (2240–2560 px) crece
+   a ~17–18 px, y en TV 4K de sala (3840 px) a ~24 px, para que todo conserve la proporción en
+   vez de quedar diminuto y separado. Tope 175 % para pantallas aún mayores.
+   Los breakpoints de Tailwind usan rem de la media query (16 px fijos), así que no se desplazan. */
+html {
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (min-width: 1600px) {
+  html {
+    font-size: calc(100% + (100vw - 1600px) * 0.002);
+  }
+}
+
+@media (min-width: 2880px) {
+  html {
+    font-size: min(calc(100% + 2.5px + (100vw - 2880px) * 0.006), 175%);
+  }
+}
+
 @layer components {
 .sr-only {
   position: absolute;
@@ -332,6 +356,15 @@ textarea {
   padding: 0.55rem 0.75rem;
   min-height: 2.5rem;
   transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+/* iPad y pantallas táctiles: objetivos de al menos 44 px (Apple HIG, WCAG 2.5.5). */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    min-height: 2.75rem;
+  }
 }
 
 input:hover,

@@ -44,7 +44,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-page text-ink lg:grid-cols-[1.1fr_1fr]">
+    <div className="grid min-h-dvh bg-page text-ink lg:grid-cols-[1.1fr_1fr]">
       <section
         aria-label="Presentación"
         className="hidden flex-col justify-center gap-8 bg-linear-to-br from-hero-from to-hero-to p-16 text-on-hero-ink lg:flex"
