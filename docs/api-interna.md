@@ -7,7 +7,7 @@ Consumida exclusivamente por el frontend propio (React SPA) y, a futuro, apps m�
 - Prefijo: `/api/`. Versionado por ahora implícito (v1 única); si se rompe compatibilidad de forma relevante, se evalúa `/api/v2/` (menos estricto que la API pública, ya que el único cliente es el frontend propio desplegado junto al backend).
 - Formato: JSON. Paginación estándar DRF (`page`, `page_size`, respuesta `{count, next, previous, results}`).
 - Filtros y ordenamiento: `?field=value` para filtros exactos, `?ordering=field,-field2` para orden.
-- Errores: formato uniforme definido en `docs/error-handling.md` (`{code, message, details, request_id}`).
+- Errores: formato uniforme `{code, message, details, request_id}`. `code` sale del catálogo estable `backend/core/error_codes.py` (p. ej. `slot_unavailable`, `invalid_status_transition`, `duplicate_record`); el cliente decide por `code`, nunca por `message`. Tabla completa en `docs/error-handling.md`. Una ruta `/api/.../` inexistente también responde con este formato (`endpoint_not_found`).
 - Todas las rutas de negocio son **tenant-scoped implícitamente**: el usuario autenticado determina la organización; nunca se acepta `organization_id` en query params ni body para filtrar resultados.
 
 ## Rutas por recurso (core)
@@ -29,7 +29,7 @@ Consumida exclusivamente por el frontend propio (React SPA) y, a futuro, apps m�
 | Tareas | `GET/POST /api/tasks/`, `GET/PATCH/DELETE /api/tasks/{id}/` | |
 | Búsqueda global | `GET /api/search/?q=` | Filtrado por módulos activos y permisos del usuario. |
 | Reportes | `GET /api/reports/dashboard/`, `GET /api/reports/charts/?metric=&group_by=`, `GET /api/reports/summary/`, `GET /api/reports/modules/{code}/` | Cuatro endpoints, no uno por métrica: `charts/` es paramétrico. Permisos `reports:read` y `reports:financial` (Fase 12). |
-| Auditoría | `GET /api/audit-logs/` | Solo lectura, solo roles con permiso `audit:read`. |
+| Auditoría | `GET /api/audit-logs/?date_from=&date_to=&user=&action=&entity_type=&entity_id=&request_id=`, `GET /api/audit-logs/filters/`, `GET /api/audit-logs/export/` | Solo lectura, permiso `audit:read`. `request_id` acepta el código de soporte corto (8 caracteres). `filters/` devuelve tipos, acciones y usuarios presentes en la propia empresa. `export/` devuelve un CSV (máx. 10.000 filas) y **queda auditado**. Detalle en `docs/logging.md`. |
 
 ## Rutas por módulo (solo si el módulo está activo para la organización)
 

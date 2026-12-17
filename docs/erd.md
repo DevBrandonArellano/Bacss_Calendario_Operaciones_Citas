@@ -218,9 +218,10 @@ erDiagram
         uuid id PK
         uuid organization_id FK "nullable para acciones de plataforma"
         uuid user_id FK "nullable"
-        string action "login|logout|create|update|delete|download|permission_change"
+        string action "login|login_failed|logout|create|read|update|delete|download|permission_change|export"
         string entity_type
-        uuid entity_id
+        string entity_id "texto: admite ids no UUID"
+        string entity_label "nombre legible al momento del evento"
         jsonb changes
         string ip_address
         string correlation_id
