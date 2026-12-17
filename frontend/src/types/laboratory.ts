@@ -9,6 +9,8 @@ export const PATIENT_SEX_LABELS: Record<PatientSex, string> = {
 export interface Patient {
   id: string;
   customer: string | null;
+  /** Solo lectura: nombre del cliente vinculado. */
+  customer_name: string | null;
   first_name: string;
   last_name: string;
   document_number: string;
@@ -17,7 +19,7 @@ export interface Patient {
   medical_notes: string;
 }
 
-export type PatientInput = Omit<Patient, "id">;
+export type PatientInput = Omit<Patient, "id" | "customer_name">;
 
 export type LabProcessStatus =
   | "ordered"
@@ -39,6 +41,12 @@ export const LAB_PROCESS_STATUS_LABELS: Record<LabProcessStatus, string> = {
 };
 
 export type SampleStatus = "pending" | "collected" | "rejected";
+
+export const SAMPLE_STATUS_LABELS: Record<SampleStatus, string> = {
+  pending: "Pendiente",
+  collected: "Recolectada",
+  rejected: "Rechazada",
+};
 
 export interface Sample {
   id: string;
@@ -62,6 +70,8 @@ export interface LabResult {
 export interface LabTest {
   id: string;
   lab_order: string;
+  /** Solo en el detalle de la prueba (no en las anidadas en su pedido). */
+  patient_name?: string;
   test_code: string;
   test_name: string;
   status: LabProcessStatus;
@@ -74,7 +84,9 @@ export interface LabTest {
 export interface LabOrder {
   id: string;
   patient: string;
+  patient_name: string;
   ordering_employee: string;
+  ordering_employee_name: string;
   status: LabProcessStatus;
   ordered_at: string;
   tests: LabTest[];

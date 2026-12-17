@@ -1,153 +1,161 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import { ApiError } from "@/api/client";
-import { listCustomers } from "@/features/customers/api";
+import { BackLink } from "@/components/ui/BackLink";
+import { Button } from "@/components/ui/Button";
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { Card } from "@/components/ui/Card";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { CustomerPicker, type PickedCustomer } from "@/features/appointments/CustomerPicker";
 import { createMotorcycle, getMotorcycle, updateMotorcycle } from "@/features/moto/api";
-import type { Customer } from "@/types/customer";
-import type { MotorcycleInput } from "@/types/moto";
+import { normalizePlate, validateMotorcycle, type MotorcycleErrors } from "@/features/moto/motoRules";
+import { useAuth } from "@/features/auth/useAuth";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { errorMessage } from "@/lib/errors";
+import type { Motorcycle, MotorcycleInput } from "@/types/moto";
 
-const EMPTY_FORM: Partial<MotorcycleInput> = {
-  customer: "",
-  plate: "",
-  brand: "",
-  model: "",
-  year: null,
-  color: "",
-  vin: "",
-  engine_number: "",
-  mileage: 0,
-  notes: "",
-};
+const LIST_PATH = "/motos";
 
 export function MotorcycleFormPage({ mode }: { mode: "create" | "edit" }) {
   const { id } = useParams<{ id: string }>();
+  const loader = useCallback(() => (mode === "edit" && id ? getMotorcycle(id) : Promise.resolve(null)), [mode, id]);
+  const [state, reload] = useAsyncResource(loader);
+
+  return (
+    <>
+      <BackLink to={LIST_PATH} label="Volver a motos" />
+      <PageHeader title={mode === "create" ? "Nueva moto" : "Editar moto"} />
+      <ResourceView state={state} errorTitle="No se pudo cargar la moto" onRetry={reload} skeletonClassName="h-96">
+        {(motorcycle) => <MotorcycleForm key={motorcycle?.id ?? "new"} motorcycle={motorcycle} />}
+      </ResourceView>
+    </>
+  );
+}
+
+function initialForm(motorcycle: Motorcycle | null, customerId: string | null): MotorcycleInput {
+  return {
+    customer: motorcycle?.customer ?? customerId ?? "",
+    plate: motorcycle?.plate ?? "",
+    brand: motorcycle?.brand ?? "",
+    model: motorcycle?.model ?? "",
+    year: motorcycle?.year ?? null,
+    color: motorcycle?.color ?? "",
+    vin: motorcycle?.vin ?? "",
+    engine_number: motorcycle?.engine_number ?? "",
+    mileage: motorcycle?.mileage ?? 0,
+    purchase_date: motorcycle?.purchase_date ?? null,
+    notes: motorcycle?.notes ?? "",
+  };
+}
+
+function MotorcycleForm({ motorcycle }: { motorcycle: Motorcycle | null }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState<Partial<MotorcycleInput>>(EMPTY_FORM);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(mode === "edit");
+  const { can } = useAuth();
+  // `?customer=&customerName=` permite registrar la moto desde la ficha del cliente.
+  const [params] = useSearchParams();
+  const presetId = params.get("customer");
+  const [owner, setOwner] = useState<PickedCustomer | null>(() => {
+    if (motorcycle) return { id: motorcycle.customer, label: motorcycle.customer_name };
+    return presetId ? { id: presetId, label: params.get("customerName") ?? "Cliente seleccionado" } : null;
+  });
+  const [form, setForm] = useState<MotorcycleInput>(() => initialForm(motorcycle, presetId));
+  const [errors, setErrors] = useState<MotorcycleErrors>({});
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  useEffect(() => {
-    listCustomers({ page: 1, ordering: "last_name" })
-      .then((data) => setCustomers(data.results))
-      .catch(() => setError("No se pudo cargar la lista de clientes."));
-  }, []);
-
-  useEffect(() => {
-    if (mode === "edit" && id) {
-      getMotorcycle(id)
-        .then(setForm)
-        .catch(() => setError("No se pudo cargar la moto."))
-        .finally(() => setLoading(false));
-    }
-  }, [mode, id]);
-
-  function handleChange<K extends keyof MotorcycleInput>(field: K, value: MotorcycleInput[K]) {
-    setForm((prev) => ({ ...prev, [field]: value }));
+  function update<K extends keyof MotorcycleInput>(field: K, value: MotorcycleInput[K]) {
+    setForm((previous) => ({ ...previous, [field]: value }));
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const payload: MotorcycleInput = {
+      ...form,
+      customer: owner?.id ?? "",
+      plate: normalizePlate(form.plate),
+      brand: form.brand.trim(),
+      model: form.model.trim(),
+      color: form.color.trim(),
+      vin: form.vin.trim().toUpperCase(),
+      engine_number: form.engine_number.trim(),
+      notes: form.notes.trim(),
+    };
+    const found = validateMotorcycle(payload);
+    setErrors(found);
+    if (Object.keys(found).length > 0 || saving) return;
+
     setSaving(true);
-    setError(null);
+    setServerError(null);
     try {
-      if (mode === "create") {
-        await createMotorcycle(form);
-      } else if (id) {
-        await updateMotorcycle(id, form);
-      }
-      navigate("/motos");
+      const saved = motorcycle ? await updateMotorcycle(motorcycle.id, payload) : await createMotorcycle(payload);
+      navigate(`${LIST_PATH}/${saved.id}/historial`);
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo guardar la moto.";
-      setError(message);
+      setServerError(errorMessage(err, "No se pudo guardar la moto."));
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <p>Cargando...</p>;
-
   return (
-    <div>
-      <h1>{mode === "create" ? "Nueva moto" : "Editar moto"}</h1>
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
+    <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-6">
+      <Card className="flex flex-col gap-4">
+        <h2 className="m-0 text-lg font-semibold text-ink">Dueño</h2>
+        <CustomerPicker value={owner} onChange={setOwner} error={errors.customer} canRegister={can("customers:write")} />
+      </Card>
+
+      <Card className="flex flex-col gap-4">
+        <h2 className="m-0 text-lg font-semibold text-ink">Vehículo</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Placa" error={errors.plate}>
+            {(control) => <input {...control} required autoComplete="off" className="uppercase" value={form.plate} onChange={(e) => update("plate", e.target.value)} />}
+          </Field>
+          <Field label="Marca" error={errors.brand}>
+            {(control) => <input {...control} required value={form.brand} onChange={(e) => update("brand", e.target.value)} />}
+          </Field>
+          <Field label="Modelo" error={errors.model}>
+            {(control) => <input {...control} required value={form.model} onChange={(e) => update("model", e.target.value)} />}
+          </Field>
+          <Field label="Año" error={errors.year}>
+            {(control) => (
+              <input {...control} type="number" inputMode="numeric" value={form.year ?? ""} onChange={(e) => update("year", e.target.value ? Number(e.target.value) : null)} />
+            )}
+          </Field>
+          <Field label="Color">
+            {(control) => <input {...control} value={form.color} onChange={(e) => update("color", e.target.value)} />}
+          </Field>
+          <Field label="Kilometraje" error={errors.mileage}>
+            {(control) => <input {...control} type="number" inputMode="numeric" min="0" value={form.mileage} onChange={(e) => update("mileage", Number(e.target.value))} />}
+          </Field>
+          <Field label="VIN / chasis">
+            {(control) => <input {...control} autoComplete="off" className="uppercase" value={form.vin} onChange={(e) => update("vin", e.target.value)} />}
+          </Field>
+          <Field label="Número de motor">
+            {(control) => <input {...control} autoComplete="off" value={form.engine_number} onChange={(e) => update("engine_number", e.target.value)} />}
+          </Field>
+          <Field label="Fecha de compra">
+            {(control) => <input {...control} type="date" value={form.purchase_date ?? ""} onChange={(e) => update("purchase_date", e.target.value || null)} />}
+          </Field>
+        </div>
+        <Field label="Notas">
+          {(control) => <textarea {...control} rows={3} value={form.notes} onChange={(e) => update("notes", e.target.value)} />}
+        </Field>
+      </Card>
+
+      {serverError && (
+        <p role="alert" className="form-error m-0">
+          {serverError}
         </p>
       )}
-      <form onSubmit={handleSubmit} className="auth-form">
-        <label htmlFor="customer">Cliente</label>
-        <select
-          id="customer"
-          value={form.customer ?? ""}
-          onChange={(e) => handleChange("customer", e.target.value)}
-          required
-        >
-          <option value="" disabled>
-            Selecciona un cliente
-          </option>
-          {customers.map((customer) => (
-            <option key={customer.id} value={customer.id}>
-              {customer.full_name}
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="plate">Placa</label>
-        <input
-          id="plate"
-          value={form.plate ?? ""}
-          onChange={(e) => handleChange("plate", e.target.value)}
-          required
-        />
-
-        <label htmlFor="brand">Marca</label>
-        <input
-          id="brand"
-          value={form.brand ?? ""}
-          onChange={(e) => handleChange("brand", e.target.value)}
-          required
-        />
-
-        <label htmlFor="model">Modelo</label>
-        <input
-          id="model"
-          value={form.model ?? ""}
-          onChange={(e) => handleChange("model", e.target.value)}
-          required
-        />
-
-        <label htmlFor="year">Año</label>
-        <input
-          id="year"
-          type="number"
-          value={form.year ?? ""}
-          onChange={(e) => handleChange("year", e.target.value ? Number(e.target.value) : null)}
-        />
-
-        <label htmlFor="mileage">Kilometraje</label>
-        <input
-          id="mileage"
-          type="number"
-          min="0"
-          value={form.mileage ?? 0}
-          onChange={(e) => handleChange("mileage", Number(e.target.value))}
-        />
-
-        <label htmlFor="notes">Notas</label>
-        <textarea id="notes" value={form.notes ?? ""} onChange={(e) => handleChange("notes", e.target.value)} />
-
-        <div className="toolbar">
-          <button type="submit" disabled={saving}>
-            {saving ? "Guardando..." : "Guardar"}
-          </button>
-          <button type="button" onClick={() => navigate("/motos")}>
-            Cancelar
-          </button>
-        </div>
-      </form>
-    </div>
+      <div className="flex flex-wrap gap-3">
+        <Button variant="primary" type="submit" disabled={saving}>
+          {saving ? "Guardando..." : motorcycle ? "Guardar cambios" : "Registrar moto"}
+        </Button>
+        <Link to={LIST_PATH} className={buttonStyles()}>
+          Cancelar
+        </Link>
+      </div>
+    </form>
   );
 }

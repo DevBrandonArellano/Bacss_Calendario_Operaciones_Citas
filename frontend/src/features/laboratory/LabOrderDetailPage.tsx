@@ -1,81 +1,72 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { getLabOrder, getPatient } from "@/features/laboratory/api";
-import { LAB_PROCESS_STATUS_LABELS } from "@/types/laboratory";
-import type { LabOrder, Patient } from "@/types/laboratory";
+import { BackLink } from "@/components/ui/BackLink";
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { Card } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Table, Td, Th, Tr } from "@/components/ui/Table";
+import { getLabOrder } from "@/features/laboratory/api";
+import { LAB_STATUS_TONE } from "@/features/laboratory/labRules";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { LAB_PROCESS_STATUS_LABELS, SAMPLE_STATUS_LABELS } from "@/types/laboratory";
 
 export function LabOrderDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const [labOrder, setLabOrder] = useState<LabOrder | null>(null);
-  const [patient, setPatient] = useState<Patient | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!id) return;
-    getLabOrder(id)
-      .then((order) => {
-        setLabOrder(order);
-        return getPatient(order.patient);
-      })
-      .then(setPatient)
-      .catch(() => setError("No se pudo cargar el pedido."))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  if (loading) return <p>Cargando...</p>;
-  if (error) return <p className="form-error">{error}</p>;
-  if (!labOrder) return null;
+  const { id = "" } = useParams<{ id: string }>();
+  const loader = useCallback(() => getLabOrder(id), [id]);
+  const [state, reload] = useAsyncResource(loader);
 
   return (
-    <div>
-      <Link to="/laboratorio/pedidos">&larr; Volver a pedidos</Link>
-      <div className="toolbar">
-        <h1>Pedido de laboratorio</h1>
-        <span className={`badge badge-status-${labOrder.status}`}>
-          {LAB_PROCESS_STATUS_LABELS[labOrder.status]}
-        </span>
-      </div>
-
-      {patient && (
-        <p>
-          Paciente: <strong>{patient.first_name} {patient.last_name}</strong>
-          {patient.document_number ? ` · ${patient.document_number}` : ""}
-        </p>
-      )}
-
-      <h2>Pruebas</h2>
-      {labOrder.tests.length === 0 ? (
-        <p>Este pedido no tiene pruebas.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Código</th>
-              <th>Nombre</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {labOrder.tests.map((test) => (
-              <tr key={test.id}>
-                <td>{test.test_code}</td>
-                <td>{test.test_name}</td>
-                <td>
-                  <span className={`badge badge-status-${test.status}`}>
-                    {LAB_PROCESS_STATUS_LABELS[test.status]}
-                  </span>
-                </td>
-                <td>
-                  <Link to={`/laboratorio/pruebas/${test.id}`}>Gestionar</Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+    <>
+      <BackLink to="/laboratorio/pedidos" label="Volver a pedidos" />
+      <ResourceView state={state} errorTitle="No se pudo cargar el pedido" onRetry={reload} skeletonClassName="h-72">
+        {(order) => (
+          <>
+            <PageHeader
+              title={`Pedido de ${order.patient_name}`}
+              description={`Solicitado por ${order.ordering_employee_name} el ${new Date(order.ordered_at).toLocaleDateString("es-EC")}.`}
+              actions={<StatusBadge label={LAB_PROCESS_STATUS_LABELS[order.status]} tone={LAB_STATUS_TONE[order.status]} className="px-3 py-1 text-sm" />}
+            />
+            <Card>
+              <h2 className="m-0 mb-4 text-lg font-semibold text-ink">Pruebas</h2>
+              {order.tests.length === 0 ? (
+                <p className="m-0 text-sm text-muted">Este pedido no tiene pruebas.</p>
+              ) : (
+                <Table caption={`Pruebas del pedido de ${order.patient_name}`}>
+                  <thead>
+                    <tr>
+                      <Th>Código</Th>
+                      <Th>Prueba</Th>
+                      <Th>Muestra</Th>
+                      <Th>Estado</Th>
+                      <Th className="text-right">Acciones</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {order.tests.map((test) => (
+                      <Tr key={test.id}>
+                        <Td className="font-semibold">{test.test_code}</Td>
+                        <Td>{test.test_name}</Td>
+                        <Td className="text-muted">{test.sample ? `${test.sample.sample_type} · ${SAMPLE_STATUS_LABELS[test.sample.status]}` : "—"}</Td>
+                        <Td>
+                          <StatusBadge label={LAB_PROCESS_STATUS_LABELS[test.status]} tone={LAB_STATUS_TONE[test.status]} />
+                        </Td>
+                        <Td className="text-right">
+                          <Link to={`/laboratorio/pruebas/${test.id}`} className={buttonStyles({ variant: "ghost", size: "sm" })} aria-label={`Gestionar ${test.test_name}`}>
+                            Gestionar
+                          </Link>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+            </Card>
+          </>
+        )}
+      </ResourceView>
+    </>
   );
 }

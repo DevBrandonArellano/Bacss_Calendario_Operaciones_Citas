@@ -112,3 +112,34 @@ class TestWorkOrderApi:
         assert response.status_code == status.HTTP_201_CREATED
         work_order.refresh_from_db()
         assert work_order.total == 15
+
+
+class TestListadosLegibles:
+    """Las pantallas de listado muestran nombres, no UUIDs, y buscan en el servidor."""
+
+    def test_moto_incluye_el_nombre_del_cliente(self, auth_client, moto_active, motorcycle):
+        response = auth_client.get(reverse("motorcycle-detail", args=[motorcycle.id]))
+        assert response.data["customer_name"] == "Cliente Uno"
+
+    @pytest.mark.parametrize("query", ["abc-1", "yamaha", "FZ", "uno"])
+    def test_busca_motos_por_placa_marca_modelo_o_cliente(self, auth_client, moto_active, motorcycle, query):
+        response = auth_client.get(reverse("motorcycle-list"), {"search": query})
+        assert [item["plate"] for item in response.data["results"]] == ["ABC-123"]
+
+    def test_busqueda_sin_coincidencias(self, auth_client, moto_active, motorcycle):
+        response = auth_client.get(reverse("motorcycle-list"), {"search": "kawasaki"})
+        assert response.data["results"] == []
+
+    def test_orden_incluye_placa_moto_y_cliente_sin_n_mas_1(
+        self, auth_client, moto_active, organization, motorcycle, django_assert_max_num_queries
+    ):
+        for _ in range(3):
+            WorkOrder.all_objects.create(organization=organization, motorcycle=motorcycle)
+
+        with django_assert_max_num_queries(12):
+            response = auth_client.get(reverse("work-order-list"))
+
+        first = response.data["results"][0]
+        assert first["motorcycle_plate"] == "ABC-123"
+        assert first["motorcycle_label"] == "Yamaha FZ"
+        assert first["customer_name"] == "Cliente Uno"

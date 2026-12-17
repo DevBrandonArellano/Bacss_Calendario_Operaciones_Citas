@@ -187,7 +187,7 @@ export function BookAppointmentPage() {
       <div className="grid grid-cols-12 gap-6">
         <div className="col-span-12 flex flex-col gap-6 lg:col-span-8">
           <Section title="1. Cliente">
-            <CustomerPicker value={customer} error={errors.customer} canRegister={can("customers:write")} onChange={setCustomer} />
+            <CustomerPicker value={customer} error={errors.customer} canRegister={can("customers:write")} onChange={setCustomer} hideLabel />
           </Section>
 
           <Section title="2. Servicio" description="El servicio determina la duración y qué profesionales pueden atender.">

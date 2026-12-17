@@ -1,184 +1,196 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Wrench } from "lucide-react";
+import { useCallback, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import { ApiError } from "@/api/client";
-import { createWorkOrder, listMotorcycles, listWorkOrders } from "@/features/moto/api";
-import { WORK_ORDER_STATUS_LABELS } from "@/types/moto";
-import type { Motorcycle, WorkOrder, WorkOrderStatus } from "@/types/moto";
+import { Button } from "@/components/ui/Button";
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
+import { ResourceView } from "@/components/ui/ResourceView";
+import type { PickedOption } from "@/components/ui/SearchPicker";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Table, Td, Th, Tr } from "@/components/ui/Table";
+import { useAuth } from "@/features/auth/useAuth";
+import { createWorkOrder, listWorkOrders } from "@/features/moto/api";
+import { MotorcyclePicker } from "@/features/moto/MotorcyclePicker";
+import { WORK_ORDER_STATUS_TONE } from "@/features/moto/motoRules";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { errorMessage } from "@/lib/errors";
+import { formatCurrency } from "@/lib/format";
+import { WORK_ORDER_STATUS_LABELS, type WorkOrderStatus } from "@/types/moto";
 
 export function WorkOrderListPage() {
-  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
-  const [count, setCount] = useState(0);
+  const { can, organization } = useAuth();
+  const canWrite = can("moto:write");
   const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const [query, setQuery] = useState("");
+  const search = useDebouncedValue(query.trim());
+  const loader = useCallback(
+    () => listWorkOrders({ page, status: status || undefined, search: search || undefined }),
+    [page, status, search]
+  );
+  const [state, reload] = useAsyncResource(loader);
 
-  const [motorcycles, setMotorcycles] = useState<Motorcycle[]>([]);
-  const [motorcycleId, setMotorcycleId] = useState("");
-  const [diagnosisNotes, setDiagnosisNotes] = useState("");
+  return (
+    <>
+      <PageHeader title="Órdenes de trabajo" description="Recepción, diagnóstico, reparación y entrega de cada moto." />
+
+      <div className="flex flex-col gap-6">
+        {canWrite && <NewWorkOrderCard />}
+
+        <section aria-labelledby="work-orders-heading" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2 id="work-orders-heading" className="m-0 text-lg font-semibold text-ink">
+              Órdenes
+            </h2>
+            <div className="flex flex-wrap gap-4">
+              <div className="w-64">
+                <Field label="Buscar" hint="Placa o dueño.">
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="search"
+                      value={query}
+                      onChange={(e) => {
+                        setPage(1);
+                        setQuery(e.target.value);
+                      }}
+                    />
+                  )}
+                </Field>
+              </div>
+              <div className="w-56">
+                <Field label="Estado">
+                  {(control) => (
+                    <select
+                      {...control}
+                      value={status}
+                      onChange={(e) => {
+                        setPage(1);
+                        setStatus(e.target.value);
+                      }}
+                    >
+                      <option value="">Todos</option>
+                      {(Object.keys(WORK_ORDER_STATUS_LABELS) as WorkOrderStatus[]).map((option) => (
+                        <option key={option} value={option}>
+                          {WORK_ORDER_STATUS_LABELS[option]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              </div>
+            </div>
+          </div>
+
+          <ResourceView state={state} errorTitle="No se pudo cargar la lista de órdenes de trabajo" onRetry={reload} skeletonClassName="h-64">
+            {(data) =>
+              data.results.length === 0 ? (
+                <EmptyState icon={Wrench} compact title={status || search ? "Ninguna orden coincide con el filtro." : "No hay órdenes de trabajo todavía."} />
+              ) : (
+                <>
+                  <Table caption="Órdenes de trabajo">
+                    <thead>
+                      <tr>
+                        <Th>Moto</Th>
+                        <Th>Dueño</Th>
+                        <Th>Estado</Th>
+                        <Th className="text-right">Total</Th>
+                        <Th>Recibida</Th>
+                        <Th className="text-right">Detalle</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.results.map((order) => (
+                        <Tr key={order.id}>
+                          <Td>
+                            <span className="block font-semibold">{order.motorcycle_plate}</span>
+                            <span className="block text-xs text-muted">{order.motorcycle_label}</span>
+                          </Td>
+                          <Td>{order.customer_name}</Td>
+                          <Td>
+                            <StatusBadge label={WORK_ORDER_STATUS_LABELS[order.status]} tone={WORK_ORDER_STATUS_TONE[order.status]} />
+                          </Td>
+                          <Td className="whitespace-nowrap text-right tabular-nums">{formatCurrency(order.total, organization?.currency)}</Td>
+                          <Td className="whitespace-nowrap text-muted">{new Date(order.received_at).toLocaleDateString("es-EC")}</Td>
+                          <Td className="text-right">
+                            <Link
+                              to={`/ordenes-trabajo/${order.id}`}
+                              className={buttonStyles({ variant: "ghost", size: "sm" })}
+                              aria-label={`Ver orden de ${order.motorcycle_plate}`}
+                            >
+                              Ver detalle
+                            </Link>
+                          </Td>
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                  <Pagination page={page} count={data.count} onPageChange={setPage} itemsLabel="órdenes" />
+                </>
+              )
+            }
+          </ResourceView>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function NewWorkOrderCard() {
+  const navigate = useNavigate();
+  // `?motorcycle=&motorcycleLabel=` llega desde el historial de la moto.
+  const [params] = useSearchParams();
+  const presetId = params.get("motorcycle");
+  const [motorcycle, setMotorcycle] = useState<PickedOption | null>(() =>
+    presetId ? { id: presetId, label: params.get("motorcycleLabel") ?? "Moto seleccionada" } : null
+  );
+  const [notes, setNotes] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const fetchWorkOrders = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await listWorkOrders({ page, status: statusFilter || undefined });
-      setWorkOrders(data.results);
-      setCount(data.count);
-    } catch {
-      setError("No se pudo cargar la lista de órdenes de trabajo.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, statusFilter]);
-
-  useEffect(() => {
-    fetchWorkOrders();
-  }, [fetchWorkOrders]);
-
-  useEffect(() => {
-    listMotorcycles({ page: 1 })
-      .then((data) => setMotorcycles(data.results))
-      .catch(() => setFormError("No se pudo cargar la lista de motos."));
-  }, []);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
-    if (!motorcycleId) {
-      setFormError("Selecciona una moto.");
-      return;
-    }
+    setSubmitted(true);
+    if (!motorcycle || creating) return;
     setCreating(true);
-    setFormError(null);
+    setServerError(null);
     try {
-      await createWorkOrder({ motorcycle_id: motorcycleId, diagnosis_notes: diagnosisNotes });
-      setDiagnosisNotes("");
-      setMotorcycleId("");
-      setPage(1);
-      await fetchWorkOrders();
+      const created = await createWorkOrder({ motorcycle_id: motorcycle.id, diagnosis_notes: notes.trim() });
+      navigate(`/ordenes-trabajo/${created.id}`);
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo crear la orden de trabajo.";
-      setFormError(message);
-    } finally {
+      setServerError(errorMessage(err, "No se pudo crear la orden de trabajo."));
       setCreating(false);
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(count / 20));
-
   return (
-    <div>
-      <h1>Órdenes de trabajo</h1>
-
-      <section aria-labelledby="create-work-order-heading">
-        <h2 id="create-work-order-heading">Nueva orden de trabajo</h2>
-        {formError && (
-          <p role="alert" className="form-error">
-            {formError}
+    <Card>
+      <h2 id="new-work-order-heading" className="m-0 mb-4 text-lg font-semibold text-ink">
+        Nueva orden de trabajo
+      </h2>
+      <form aria-labelledby="new-work-order-heading" onSubmit={handleCreate} noValidate className="flex flex-col gap-4">
+        <MotorcyclePicker value={motorcycle} onChange={setMotorcycle} error={submitted && !motorcycle ? "Elige la moto que ingresa al taller." : null} />
+        <Field label="Notas de recepción (opcional)" hint="Lo que reporta el cliente al dejar la moto.">
+          {(control) => <textarea {...control} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}
+        </Field>
+        {serverError && (
+          <p role="alert" className="form-error m-0">
+            {serverError}
           </p>
         )}
-        <form onSubmit={handleCreate} className="auth-form">
-          <label htmlFor="work-order-motorcycle">Moto</label>
-          <select
-            id="work-order-motorcycle"
-            value={motorcycleId}
-            onChange={(e) => setMotorcycleId(e.target.value)}
-            required
-          >
-            <option value="" disabled>
-              Selecciona una moto
-            </option>
-            {motorcycles.map((motorcycle) => (
-              <option key={motorcycle.id} value={motorcycle.id}>
-                {motorcycle.plate} — {motorcycle.brand} {motorcycle.model}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="work-order-diagnosis">Notas de diagnóstico (opcional)</label>
-          <textarea
-            id="work-order-diagnosis"
-            value={diagnosisNotes}
-            onChange={(e) => setDiagnosisNotes(e.target.value)}
-          />
-
-          <button type="submit" disabled={creating}>
+        <div>
+          <Button variant="primary" type="submit" disabled={creating}>
             {creating ? "Creando..." : "Crear orden de trabajo"}
-          </button>
-        </form>
-      </section>
-
-      <section aria-labelledby="work-orders-list-heading">
-        <div className="toolbar">
-          <h2 id="work-orders-list-heading">Historial</h2>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setPage(1);
-              setStatusFilter(e.target.value);
-            }}
-            aria-label="Filtrar por estado"
-          >
-            <option value="">Todos los estados</option>
-            {(Object.keys(WORK_ORDER_STATUS_LABELS) as WorkOrderStatus[]).map((statusOption) => (
-              <option key={statusOption} value={statusOption}>
-                {WORK_ORDER_STATUS_LABELS[statusOption]}
-              </option>
-            ))}
-          </select>
+          </Button>
         </div>
-
-        {error && (
-          <p role="alert" className="form-error">
-            {error}
-          </p>
-        )}
-        {loading && <p>Cargando...</p>}
-        {!loading && workOrders.length === 0 && <p>No hay órdenes de trabajo todavía.</p>}
-
-        {!loading && workOrders.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Estado</th>
-                <th>Total</th>
-                <th>Recibida</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {workOrders.map((workOrder) => (
-                <tr key={workOrder.id}>
-                  <td>
-                    <span className={`badge badge-status-${workOrder.status}`}>
-                      {WORK_ORDER_STATUS_LABELS[workOrder.status]}
-                    </span>
-                  </td>
-                  <td>{workOrder.total}</td>
-                  <td>{new Date(workOrder.received_at).toLocaleDateString("es-EC")}</td>
-                  <td>
-                    <Link to={`/ordenes-trabajo/${workOrder.id}`}>Ver detalle</Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        <div className="pagination">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Anterior
-          </button>
-          <span>
-            Página {page} de {totalPages}
-          </span>
-          <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Siguiente
-          </button>
-        </div>
-      </section>
-    </div>
+      </form>
+    </Card>
   );
 }
