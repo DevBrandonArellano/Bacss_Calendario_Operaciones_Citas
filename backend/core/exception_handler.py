@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 
+from django.db.models import ProtectedError, RestrictedError
 from django.http import Http404
 from rest_framework import exceptions as drf_exceptions
 from rest_framework import status
@@ -28,6 +29,13 @@ _DOMAIN_TO_HTTP = {
     domain_exceptions.RateLimitExceededError: status.HTTP_429_TOO_MANY_REQUESTS,
     domain_exceptions.DomainError: status.HTTP_422_UNPROCESSABLE_ENTITY,
 }
+
+# Borrar algo referenciado por otros registros (p. ej. un profesional con citas) es un
+# conflicto esperado del usuario, no un fallo del sistema: 409 con una salida concreta.
+_REFERENCED_RECORD_MESSAGE = (
+    "No se puede eliminar porque tiene registros asociados (por ejemplo, citas). "
+    "Puedes desactivarlo para que deje de usarse y conservar su historial."
+)
 
 # Severidades esperadas (no son bugs) vs. inesperadas, para el logging RFC 5424.
 _EXPECTED_SEVERITY = "warning"
@@ -61,6 +69,20 @@ def domain_exception_handler(exc, context):
             },
         )
         return _build_error_response(exc.code, exc.message, exc.details, http_status)
+
+    if isinstance(exc, ProtectedError | RestrictedError):
+        logger.log(
+            logging.WARNING,
+            "Intento de eliminar un registro referenciado",
+            extra={
+                "event": "error.referenced_record",
+                "severity": _EXPECTED_SEVERITY,
+                "request_id": request_id,
+            },
+        )
+        return _build_error_response(
+            domain_exceptions.ConflictError.code, _REFERENCED_RECORD_MESSAGE, {}, status.HTTP_409_CONFLICT
+        )
 
     if isinstance(exc, Http404):
         return _build_error_response(
