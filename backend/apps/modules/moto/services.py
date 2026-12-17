@@ -94,10 +94,7 @@ class TransitionWorkOrderUseCase:
 
     def _execute(self, work_order: WorkOrder, new_status: str) -> WorkOrder:
         if not work_order.can_transition_to(new_status):
-            raise domain_exceptions.ConflictError(
-                f"No se puede pasar de '{work_order.status}' a '{new_status}'.",
-                details={"from": work_order.status, "to": new_status},
-            )
+            raise domain_exceptions.invalid_transition(WorkOrderStatus, work_order.status, new_status)
 
         previous_status = work_order.status
         work_order.status = new_status
@@ -143,7 +140,9 @@ class AddWorkOrderItemUseCase:
 
     def _execute(self, work_order: WorkOrder, request: AddWorkOrderItemRequest) -> WorkOrderItem:
         if work_order.status == WorkOrderStatus.DELIVERED:
-            raise domain_exceptions.ConflictError("No se pueden agregar ítems a una orden ya entregada.")
+            raise domain_exceptions.invalid_state(
+                "No se pueden agregar ítems a una orden ya entregada.", current=work_order.status
+            )
 
         with transaction.atomic():
             item = WorkOrderItem.objects.create(

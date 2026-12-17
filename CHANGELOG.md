@@ -24,6 +24,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Added
 
+- **Códigos de error específicos y catalogados** (`core/error_codes.py`): `slot_unavailable`, `invalid_status_transition`, `invalid_state`, `insufficient_stock`, `duplicate_record`, `record_in_use`, `token_invalid`, `endpoint_not_found`, `malformed_request` y otros, cada uno con estado HTTP y descripción (docs/error-handling.md). El frontend puede decidir por código en vez de por texto.
+- **Frontend:** los errores inesperados muestran un código de soporte corto (derivado del `request_id`) para encontrar el log exacto. Hay mensajes claros para «sin conexión» y «servicio no disponible». Las pantallas que no cargan explican la causa real (por ejemplo, falta de permiso). Si una pantalla falla al pintarse, el `ErrorBoundary` muestra un aviso con «Reintentar» en lugar de dejarla en blanco.
 - **La interfaz escala según la pantalla:** en iMac y sobre todo en TV de sala (por ejemplo 75" en 4K) todo crece en proporción, en lugar de verse diminuto en una franja central con grandes espacios vacíos. MacBook e iPad conservan su tamaño. En iPad, botones y campos tienen tamaño táctil y la altura respeta la barra de Safari. La Agenda escala sin desalinear las citas.
 - **Todas las pantallas internas usan ya el nuevo diseño** (claro y oscuro, tablas legibles, estados de carga/vacío/error, acciones según permisos): además de las de abajo, pagos, notificaciones, reportes, búsqueda, documentos y tareas, y los módulos **Taller, Laboratorio, Tienda y Legal**. Se eliminó el CSS antiguo que había quedado sin uso.
 - **Búsqueda en vez de listas recortadas:** al registrar un pago, una moto, una orden de trabajo, un pedido de laboratorio, un pedido de tienda o un caso legal, el cliente, la moto, el paciente o el producto se buscan escribiendo (antes las listas solo ofrecían los primeros 20). Las listas de motos, órdenes, pacientes, productos, pedidos y casos también tienen buscador.
@@ -57,6 +59,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ### Fixed
 
+- **Un registro duplicado (p. ej. un SKU repetido) devolvía 500 «error inesperado»**; ahora es 409 `duplicate_record` con un mensaje claro, sin filtrar nombres de constraints.
+- **Rutas `/api/` inexistentes devolvían una página HTML**; ahora es JSON uniforme (`endpoint_not_found`).
+- **Errores con jerga interna:** un token inválido exponía la estructura de simplejwt en `details`, y la validación decía «La solicitud no pudo procesarse.». Ahora el mensaje es claro («Tu sesión expiró…», «password: Este campo es requerido.»).
+- **Cambios de estado no permitidos mostraban códigos internos** («No se puede pasar de 'completed' a 'confirmed'»); ahora usan los nombres en español.
+- **429 perdía la cabecera `Retry-After`**; ahora se conserva y `details.retry_after` indica cuántos segundos esperar.
 - **Al iniciar sesión con otra cuenta sin haber cerrado la anterior, la app seguía mostrando el nombre, el menú de módulos y los permisos de la cuenta previa** (los datos sí eran los de la cuenta nueva, porque el servidor filtra por empresa). Ahora cada inicio de sesión recarga empresa, perfil y permisos.
 - **Tienda: el detalle de un pedido mostraba el identificador interno de cada producto** en lugar de su nombre.
 - **Laboratorio: si registrar una muestra o un resultado fallaba, se borraba lo escrito**; ahora se conserva y se muestra el motivo. El estado de la muestra aparece traducido.

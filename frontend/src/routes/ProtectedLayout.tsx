@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
 import { AppLayout } from "@/components/AppLayout";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { pageTitleFor } from "@/components/navigation";
 import { ProtectedRoute } from "@/routes/ProtectedRoute";
 import { PRIVATE_PAGE } from "@/seo/pages";
@@ -18,7 +19,10 @@ export function ProtectedLayout() {
   return (
     <ProtectedRoute>
       <AppLayout>
-        <Outlet />
+        {/* key: al navegar a otra pantalla se descarta el error de la anterior. */}
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </AppLayout>
     </ProtectedRoute>
   );
