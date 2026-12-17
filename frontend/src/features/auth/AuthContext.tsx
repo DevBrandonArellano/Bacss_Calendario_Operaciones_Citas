@@ -13,6 +13,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [modulesLoaded, setModulesLoaded] = useState(false);
   const [organization, setOrganization] = useState<OrganizationInfo | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  // Cambia en cada login: si ya había una sesión abierta (p. ej. otra cuenta en /login),
+  // `isAuthenticated` no cambia y sin esto se conservaban la empresa y los permisos anteriores.
+  const [sessionId, setSessionId] = useState(0);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -25,6 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     setModulesLoaded(false);
+    setOrganization(null);
+    setActiveModules([]);
+    setProfile(null);
     getMyOrganization()
       .then((organization) => {
         if (cancelled) return;
@@ -55,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, sessionId]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -70,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const tokens = await loginRequest({ email, password });
         tokenStorage.set(tokens.access, tokens.refresh);
         setIsAuthenticated(true);
+        setSessionId((id) => id + 1);
       },
       logout: async () => {
         const refresh = tokenStorage.getRefresh();
