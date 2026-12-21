@@ -330,8 +330,53 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [x] Pantalla Auditoría con filtros y exportación CSV auditada
 - [ ] Pendiente (Fase 14): IP real detrás de Nginx (`X-Forwarded-For` de confianza) y política de retención de auditoría
 
+## Fase 16 — Varias sedes como capacidad del core (transversal, aprobada 2026-12-21)
+
+Aplica a todos los rubros (Taller, Laboratorio, Tienda, Legal y Odontología), no solo a odontología. El alcance exacto se define en la auditoría de la Fase 17.0.
+
+- [ ] Auditoría por módulo: qué entidades tienen sucursal propia, cuáles la heredan y cuáles no la tienen (motos/órdenes, pedidos/muestras, inventario por sede, casos/audiencias, citas)
+- [ ] Verificar brechas del core: profesional en varias sedes, usuario limitado a ciertas sedes, filtro por sede en listados y reportes, sede activa en la interfaz
+- [ ] Definir el modelo de alcance: datos de toda la empresa (cliente/paciente, historial) frente a datos de una sede (atención, orden, pedido, stock)
+- [ ] ADR de la decisión de alcance por sede
+- [ ] Implementación en el core: asignación de usuarios a sedes, filtrado y auditoría
+- [ ] Tests: acceso entre sedes de la misma empresa y aislamiento entre empresas
+- [ ] Regresión en verde de Taller, Laboratorio, Tienda y Legal
+- [ ] Frontend: selector o filtro de sede con el sistema de diseño (claro/oscuro, WCAG 2.1 AA)
+- [ ] Docs (`erd.md`, `auth-rbac.md`, `module-system.md`) y seed con una empresa de 2 sedes
+- [ ] Commit convencional propuesto
+
+## Fase 17 — Módulo Odontología (aprobada 2026-12-21)
+
+Consultorios individuales y clínicas con varios profesionales y sedes, en Ecuador. Reutiliza agenda, disponibilidad, reservas, usuarios, sucursales, pagos, notificaciones, documentos y auditoría del core. No depende de otros módulos sectoriales.
+
+### 17.0 — Auditoría y especificación (sin código)
+
+- [ ] Auditoría verificada en código: matriz de estado real (implementado, parcial, solo documentado, inexistente, deuda) con qué se reutiliza, amplía, corrige o crea
+- [ ] Brechas y riesgos, y contradicciones entre la documentación y el código
+- [ ] Decisión sobre la persona/paciente (Cliente más perfil clínico, paciente compartido o `Patient` actual) con alternativas comparadas
+- [ ] Modelo de dominio y diagrama ER en Mermaid (separando core y módulo, con el alcance empresa/sede de cada entidad)
+- [ ] Diseño del odontograma: numeración FDI, superficies, simbología del Formulario 033, estado histórico reconstruible a partir de datos
+- [ ] Ciclo de la atención (borrador → validada → cerrada → adenda) y reglas de integridad clínica
+- [ ] Matriz de permisos combinables con plantillas de rol (odontólogo, especialista, asistente, recepción, administrador de sede)
+- [ ] Flujos funcionales, pantallas y navegación
+- [ ] Revisión normativa con fuentes oficiales vigentes (Formulario 033 y su manual, 001, 024, Reglamento de Información Confidencial, LOPDP), separando obligación confirmada de interpretación a validar
+- [ ] Estrategia de pruebas y plan por fases con criterios de aceptación
+- [ ] **Visto bueno del usuario a la especificación**
+
+### 17.1 a 17.7 — Implementación (se detalla al aprobar la 17.0)
+
+- [ ] 17.1 Base del módulo: registro, activación, configuración y permisos iniciales
+- [ ] 17.2 Pacientes e historia clínica (estructura del Formulario 033, auditoría clínica)
+- [ ] 17.3 Odontograma (dentición permanente/temporal, superficies, historial, visual accesible)
+- [ ] 17.4 Diagnósticos, procedimientos y planes de tratamiento
+- [ ] 17.5 Atenciones y evolución (cierre y correcciones trazables)
+- [ ] 17.6 Integraciones: agenda, servicios, pagos, documentos y notificaciones
+- [ ] 17.7 Reportes, seguridad, validación normativa y estabilización
+- [ ] Regresión de los módulos existentes en verde al cerrar cada subfase
+
 ## Criterio de éxito final (validación end-to-end)
 
 - [ ] Crear empresa "Motors Ecuador", activar módulo Taller, 3 empleados, 20 servicios, 2 sucursales, 500 clientes, 700 motos, horarios y citas agendadas
 - [ ] Crear empresa "Laboratorio ABC" con solo Clientes, Citas y Laboratorio activos
 - [ ] Confirmar que ambas empresas operan de forma totalmente independiente, sin datos visibles entre sí
+- [ ] Crear una clínica odontológica con 2 sedes y varios odontólogos: el historial del paciente es continuo entre sedes, y la recepción no ve la historia clínica
