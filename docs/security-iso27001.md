@@ -50,7 +50,7 @@ Arrastres por compatibilidad con Django 5.2: DRF 3.16.1, psycopg 3.2, celery 5.5
 
 **Automatización pendiente (Fase 13):** correr ambos audits en CI y fallar el build ante vulnerabilidades de severidad alta o crítica, para que esta revisión deje de ser manual.
 
-### 2026-12-21 — revisión al cerrar Odontología MVP-A (producción cerrada; desarrollo abierto)
+### 2026-12-21 — revisión al cerrar Odontología MVP-A (cerrada)
 
 `pip-audit` no se volvió a correr en esta revisión. `npm audit` reporta **20 hallazgos: 2 críticos, 7 altos y 11 moderados**. Todos tienen actualización disponible, pero **todavía no se aplicó**.
 
@@ -77,7 +77,22 @@ Arrastres por compatibilidad con Django 5.2: DRF 3.16.1, psycopg 3.2, celery 5.5
 - Vitest 508/508; `tsc -b`, `tsc -p e2e`, eslint y build sin errores.
 - Suite E2E de Playwright: 171/171 contra el backend real.
 
-**Sigue abierto (solo entorno de desarrollo y build, no llega al navegador):** 16 hallazgos, de ellos 2 críticos (`vite` y `cross-spawn`), 4 altos (`ws`, `js-yaml`, `source-map-js` y `brace-expansion`) y 10 moderados (`vitest` y `@typescript-eslint/*`, entre otros). Varios requieren un salto de versión mayor (`vite`, `vitest`), así que se tratarán en un cambio aparte con su propia verificación.
+**Cierre de las dependencias de desarrollo y build (2026-12-21, mismo día).** Al revisarlo de cerca, ninguna requería un salto de versión mayor:
+
+| Componente | De → a | Avisos cerrados |
+|---|---|---|
+| `vite` | 8.2.1 → 8.4.5 | **Crítico:** ejecución remota de código si el servidor de desarrollo queda expuesto a la red. También archivos fuera de `server.fs.allow` y `launch-editor` en Windows. |
+| `cross-spawn` (vía eslint) | 7.0.6 → 7.1.2 | **Crítico:** inyección de comandos en Windows al lanzar archivos por lotes. |
+| `vitest` / `@vitest/coverage-v8` | 4.1.10 → 4.1.12 | Lectura de archivos fuera del proyecto vía `@vitest/mocker`. |
+| `ws`, `js-yaml`, `source-map-js`, `brace-expansion`, `minimatch`, `@typescript-eslint/*` | parches con `npm audit fix` | 4 altos y moderados transitivos. |
+
+**Verificación:**
+- `npm audit` reporta **0 vulnerabilidades en total**, de producción y de desarrollo.
+- Vitest 508/508 con cobertura.
+- `tsc -b`, `tsc -p e2e`, eslint, build y prerender sin errores.
+- E2E de Playwright: 171/171 sobre el nuevo servidor de desarrollo.
+
+**Pendiente:** correr `npm audit` y `pip-audit` en el CI para que esta revisión deje de ser manual (Fase 13). `pip-audit` no se volvió a correr en esta revisión.
 
 ## Cambios que afectan a controles (2026-12-21, Odontología MVP-A)
 

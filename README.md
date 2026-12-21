@@ -44,11 +44,7 @@ Ver [`docs/roadmap.md`](docs/roadmap.md).
 - Catálogo estable de códigos de error con código de soporte para el usuario ([`docs/error-handling.md`](docs/error-handling.md)).
 - Pantalla **Auditoría** con filtros y exportación CSV, y auditoría de todo alta, cambio y baja de configuración e intentos de login fallidos ([`docs/logging.md`](docs/logging.md)).
 
-**Estado de dependencias (2026-12-21):**
-- **Producción:** 0 vulnerabilidades (`npm audit --omit=dev`), tras actualizar `axios`, `follow-redirects` y `react-router`.
-- **Desarrollo:** quedan 16 hallazgos en herramientas de build y pruebas (2 críticos: `vite` y `cross-spawn`). No llegan al navegador y se tratarán aparte, porque requieren saltos de versión mayor.
-
-La bitácora está en [`docs/security-iso27001.md`](docs/security-iso27001.md).
+**Estado de dependencias (2026-12-21):** `npm audit` reporta 0 vulnerabilidades en el frontend, de producción y de desarrollo. `pip-audit` del backend se revisó por última vez el 2026-08-17. La bitácora está en [`docs/security-iso27001.md`](docs/security-iso27001.md).
 
 ## Stack
 

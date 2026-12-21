@@ -276,7 +276,7 @@ Configuración: todo secreto y credencial va por variables de entorno (`DB_*`, `
 ## 14. Deuda técnica conocida
 
 - **Cobertura bajo el umbral en control de acceso:** `core/owner_access.py` (59 %) y `core/permissions.py` (80 %).
-- **Dependencias de desarrollo del frontend:** quedan 16 hallazgos en herramientas de build y pruebas (2 críticos: `vite` y `cross-spawn`). Las dependencias de producción quedaron en 0 el 2026-12-21. Ver [`security-iso27001.md`](security-iso27001.md).
+- **Auditoría de dependencias manual:** el frontend quedó con 0 vulnerabilidades el 2026-12-21, pero `npm audit` y `pip-audit` todavía no corren en el CI, y `pip-audit` no se revisa desde el 2026-08-17. Ver [`security-iso27001.md`](security-iso27001.md).
 - **Email síncrono en el request:** las confirmaciones de cita se envían antes de responder y no hay `EMAIL_TIMEOUT` configurado, así que un SMTP lento o caído alarga la reserva. Propuesta: encolarlas en Celery con `transaction.on_commit`.
 - **Automatización pendiente:** las pruebas E2E y la auditoría de dependencias todavía no corren en el CI.
 - **Producción:** Nginx, gunicorn y observabilidad (Sentry o equivalente) se definen en la Fase 14.
