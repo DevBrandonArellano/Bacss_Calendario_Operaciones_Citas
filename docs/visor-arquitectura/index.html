@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura de la plataforma</title>
+<meta name="claude:search" content="Visor interactivo de la arquitectura de una plataforma SaaS multiempresa de citas y operaciones. Recorre el modelo C4 en cinco vistas (contexto, contenedores, componentes del backend y del frontend, y código) y tres procesos de negocio en diagramas de piscinas. Al tocar una caja se explica qué hace esa pieza y en qué archivo vive; las flechas distinguen llamadas síncronas y asíncronas. Diagramas técnicos tipo lámina, en azul y rojo sobre blanco.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e6e9ee);--mute:light-dark(#4a515c,#a7aeb9);
+--blue:light-dark(#0b4f8a,#2f6fae);--blue-ink:#ffffff;--tint:light-dark(#e8eff7,#16263a);
+--red:light-dark(#c1121f,#ff6b74);--rtint:light-dark(#fbebed,#371a1e);
+--grey:light-dark(#757c87,#5c636e);--line:light-dark(#2b3240,#b9c0cb);--lane:light-dark(#f5f7fa,#141a22);
+--rule:light-dark(#d9dee5,#2a313b);--panel:light-dark(#f7f9fc,#151b23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,"Times New Roman",serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1400px;margin:0 auto}
+header.band{padding-bottom:12px}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;font-weight:600;margin:0 0 10px}
+.lede{margin:0;max-width:70ch;color:var(--mute)}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin-top:18px;border-top:1px solid var(--rule);padding-top:12px}
+nav b{font-weight:600;font-size:14px;color:var(--mute);margin-right:2px}
+nav .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+nav a{font-size:15px;color:var(--ink);text-decoration:none;padding:9px 12px;border-radius:6px;border:1px solid var(--rule);min-height:44px;display:inline-flex;align-items:center}
+nav a:hover{border-color:var(--blue)}
+nav a[aria-current=page]{background:var(--blue);border-color:var(--blue);color:#fff}
+a:focus-visible,[tabindex]:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main.band{padding-top:8px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+h2{font-size:clamp(22px,2.4vw,30px);line-height:1.15;font-weight:600;margin:0 0 6px}
+.cap{font-size:14px;color:var(--mute);margin:0 0 10px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--bg)}
+svg.dia{display:block;width:100%;height:auto}
+aside{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:18px 20px;position:sticky;top:12px}
+@media(max-width:980px){aside{position:static}}
+aside h3{font-size:20px;line-height:1.2;margin:0 0 4px;font-weight:600}
+aside .tech{font-style:italic;color:var(--mute);font-size:14px;margin:0 0 10px}
+aside p{margin:0 0 10px;font-size:15.5px}
+aside ul{margin:0 0 10px;padding-left:20px;font-size:15px}
+aside li{margin-bottom:6px}
+aside code{font-size:13.5px;background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+aside .where{font-size:14px}
+aside .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--blue);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--blue);color:#fff}
+.hint{font-size:13.5px;color:var(--mute);margin-top:8px}
+footer.band{font-size:14px;color:var(--mute);border-top:1px solid var(--rule);margin-top:24px}
+footer p{margin:0 0 6px;max-width:90ch}
+/* SVG */
+.n{cursor:pointer}
+.n:focus{outline:none}
+.n:focus-visible .shape,.n.sel .shape{stroke:var(--red);stroke-width:3.5}
+.f-blue{fill:var(--blue);stroke:var(--blue)}
+.f-tint{fill:var(--tint);stroke:var(--blue);stroke-width:1.4}
+.f-sens{fill:var(--rtint);stroke:var(--red);stroke-width:2}
+.f-grey{fill:var(--grey);stroke:var(--grey)}
+.f-plan{fill:var(--bg);stroke:var(--blue);stroke-width:1.6;stroke-dasharray:6 5}
+.f-task{fill:var(--bg);stroke:var(--line);stroke-width:1.3}
+.f-start{fill:var(--tint);stroke:var(--blue);stroke-width:1.6}
+.f-err{fill:var(--rtint);stroke:var(--red);stroke-width:1.6}
+.f-data{fill:var(--tint);stroke:var(--blue);stroke-width:1.3}
+.t{fill:var(--ink);font-family:Literata,Georgia,serif}
+.t-on{fill:#fff}
+.tt{font-size:14px;font-weight:700}
+.tc{font-size:11.5px;font-style:italic}
+.td{font-size:12px}
+.e{stroke:var(--line);stroke-width:1.4;fill:none}
+.e.dash{stroke-dasharray:6 5}
+.e.async{stroke:var(--blue);stroke-width:2.2;stroke-dasharray:1 6;stroke-linecap:round}
+.el.as{fill:var(--blue);font-weight:700}
+.mk-a{fill:var(--blue)}
+.el{font-size:11.5px;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round;font-family:Literata,Georgia,serif}
+.mk{fill:var(--line)}
+.mk-h{fill:var(--bg);stroke:var(--line);stroke-width:1.3}
+.bd{fill:none;stroke:var(--blue);stroke-width:1.5;stroke-dasharray:3 4}
+.bdl{font-size:13px;font-weight:700;fill:var(--blue)}
+.lane{fill:var(--lane);stroke:var(--rule)}
+.lane2{fill:var(--bg);stroke:var(--rule)}
+.lh{fill:var(--tint);stroke:var(--rule)}
+.lt{font-size:13px;font-weight:700;fill:var(--ink)}
+.ls{font-size:11px;fill:var(--mute);font-style:italic}
+.sep{stroke:var(--blue);stroke-width:1}
+.ca{font-size:12px;fill:var(--ink);font-family:Literata,Georgia,serif}
+@media(prefers-reduced-motion:no-preference){.n .shape{transition:stroke-width .15s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Cómo está construida la plataforma</h1>
+  <p class="lede">Un monolito modular: una SPA en React habla con una API Django que aísla cada empresa por <code>organization_id</code> y activa módulos por rubro. Elige una vista y toca cualquier caja para ver qué hace y en qué archivo vive.</p>
+  <nav aria-label="Vistas">
+    <span class="grp"><b>Modelo C4</b>
+      <a href="#contexto">1 · Contexto</a>
+      <a href="#contenedores">2 · Contenedores</a>
+      <a href="#backend">3 · Backend</a>
+      <a href="#frontend">3 · Frontend</a>
+      <a href="#codigo">4 · Código</a>
+    </span>
+    <span class="grp"><b>Procesos por piscinas</b>
+      <a href="#cita">Cita</a>
+      <a href="#laboratorio">Laboratorio</a>
+      <a href="#odontologia">Odontología</a>
+    </span>
+  </nav>
+</div></header>
+
+<main class="band"><div class="wrap grid">
+  <figure>
+    <h2 id="vt">Contexto</h2>
+    <p class="cap" id="vc"></p>
+    <div class="scroll"><svg class="dia" id="dia" role="img" aria-labelledby="vt vc"></svg></div>
+    <p class="hint">Flecha continua: <strong>síncrona</strong>, quien llama espera la respuesta. Flecha de puntos azul: <strong>asíncrona</strong>, se encola y quien la dispara sigue sin esperar. Línea a trazos: planificado. Cajas azules: dentro del sistema. Grises: externas. Rojas: frontera de seguridad o datos sensibles.</p>
+  </figure>
+  <aside id="panel" aria-live="polite"></aside>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  <p>Estado al 21 de diciembre de 2026, verificado contra el código de la rama <code>feature/odontologia-multisede</code>. La misma información, en texto y en Mermaid, está en <code>docs/architecture.md</code>, <code>docs/architecture-c4.md</code> y <code>docs/process-swimlanes.md</code>.</p>
+</div></footer>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- Datos de las vistas ---------- */
+const N = (id, x, y, w, h, k, title, tech, lines, info = {}) => ({ id, x, y, w, h, k, title, tech, lines, ...info });
+
+const V = {
+contexto: {
+  title: "1 · Contexto: quién usa la plataforma",
+  cap: "Hoy solo el personal de cada empresa entra, desde el navegador; el cliente final y los sistemas de terceros están planificados.",
+  minw: 760, W: 1110, H: 560,
+  intro: "El nivel 1 muestra el sistema como una caja negra, con las personas y sistemas que lo rodean.",
+  notes: ["Una sola plataforma atiende a muchas empresas; cada una solo ve sus datos.", "El cliente final (reserva en línea) y los terceros (API pública v1, Fase 12B) aún no tienen acceso.", "El email es el único canal real; WhatsApp y SMS son stubs detrás de la misma interfaz."],
+  nodes: [
+    N("staff", 50, 210, 240, 120, "person", "Personal de la empresa", "admin, recepción, profesionales", ["Agenda, atiende, cobra", "y opera su rubro"], { more: "Cada usuario pertenece a una sola empresa. Su rol (RBAC) decide qué ve y qué puede hacer." }),
+    N("cliente", 50, 400, 240, 110, "person-plan", "Cliente final", "planificado", ["Reservaría en línea"], { more: "Portal y reserva online de cara al cliente: aún no implementado." }),
+    N("tercero", 50, 40, 240, 120, "plan", "Sistema de terceros", "planificado · Fase 12B", ["ERP o app externa vía", "API pública v1"], { more: "API keys u OAuth2, scopes, idempotencia y webhooks firmados. El código anterior se perdió y hay que rehacerlo." }),
+    N("sys", 440, 190, 290, 160, "system", "Plataforma de Operaciones y Citas", "SaaS multiempresa y modular", ["Citas, clientes, pagos,", "documentos, reportes y", "módulos por rubro"], { more: "Un solo código base; cada empresa activa los módulos de su rubro: taller, laboratorio, tienda, legal, odontología.", go: "contenedores" }),
+    N("smtp", 850, 120, 220, 100, "external", "Servidor de email", "SMTP", ["Entrega confirmaciones", "y recordatorios"]),
+    N("msg", 850, 330, 220, 100, "external-plan", "WhatsApp / SMS", "proveedores stub", ["Misma interfaz que el", "email, sin envío real"], { where: "backend/apps/notifications/providers.py" }),
+  ],
+  edges: [["staff","sys","usa · HTTPS"],["cliente","sys","reservaría",1],["tercero","sys","API pública v1",1],["sys","smtp","notifica"],["sys","msg","mensajes",1]],
+},
+contenedores: {
+  title: "2 · Contenedores: qué se despliega",
+  cap: "Seis piezas en docker compose: la SPA llama a la API con JWT; la API guarda en PostgreSQL y delega lo lento a Celery por Redis.",
+  minw: 900, W: 1420, H: 740,
+  intro: "El nivel 2 abre la plataforma en las piezas que se despliegan por separado y cómo se hablan.",
+  notes: ["Síncrono: la SPA espera cada respuesta de la API, y la API espera a PostgreSQL, a Redis (caché y límite de intentos) y al servidor de email.", "Asíncrono: solo los recordatorios. Beat los encola en Redis cada 10 minutos y el worker los envía.", "La API no encola tareas: el email de confirmación sale dentro del mismo request.", "Toca la API o la SPA para ver sus componentes.", "En desarrollo no hay Nginx: Vite en :5173 y runserver en :8000."],
+  bounds: [[250, 40, 960, 680, "Plataforma de Operaciones y Citas"]],
+  nodes: [
+    N("staff", 20, 300, 200, 110, "person", "Personal", "navegador", ["Usa la app web"]),
+    N("spa", 300, 90, 240, 130, "container", "SPA web", "React 18 · TypeScript · Vite", ["Interfaz del personal;", "páginas públicas", "prerenderizadas (SEO)"], { where: "frontend/src/", go: "frontend" }),
+    N("nginx", 300, 330, 240, 110, "plan", "Proxy inverso", "Nginx · planificado, Fase 14", ["TLS, estáticos y", "proxy hacia /api"], { where: "docs/deployment-strategy.md" }),
+    N("api", 640, 310, 260, 130, "container", "API backend", "Django 5.2 · DRF · gunicorn", ["Reglas de negocio, tenant,", "permisos y auditoría"], { where: "backend/", go: "backend" }),
+    N("db", 640, 560, 260, 120, "db", "Base de datos", "PostgreSQL 16", ["Todas las empresas,", "separadas por", "organization_id"], { more: "Esquema compartido con discriminador (ADR-001). Restricción de exclusión btree_gist contra la doble reserva." }),
+    N("files", 320, 570, 200, 100, "db", "Archivos", "MEDIA_ROOT", ["Documentos e imágenes"], { more: "Descargas auditadas. Pasar a almacenamiento de objetos solo cambia configuración." }),
+    N("redis", 970, 320, 210, 100, "db", "Broker y caché", "Redis 7", ["Cola de Celery, caché", "y límite de intentos"], { more: "La API lo usa de forma síncrona como caché de Django y para el throttling del login. Solo beat encola tareas en él." }),
+    N("beat", 970, 90, 210, 110, "container", "Planificador", "Celery beat", ["Recordatorios", "cada 10 minutos"], { where: "backend/config/settings/base.py · CELERY_BEAT_SCHEDULE" }),
+    N("worker", 970, 560, 210, 110, "container", "Worker", "Celery 5.5", ["Envíos y tareas", "asíncronas"], { where: "backend/apps/notifications/tasks.py" }),
+    N("smtp", 1250, 565, 150, 100, "external", "Email", "SMTP", ["Proveedor externo"]),
+  ],
+  edges: [["staff","spa","HTTPS"],["spa","nginx","JSON + JWT"],["nginx","api","proxy /api",1],["api","db","SQL · ORM"],["api","files","documentos"],["api","redis","caché · throttling"],["beat","redis","encola cada 10 min","async"],["redis","worker","entrega la tarea","async"],["worker","db","SQL"],["worker","smtp","recordatorios"],["api","smtp","confirmaciones",0,[[935,485],[935,700],[1215,700]]]],
+},
+backend: {
+  title: "3 · Componentes del backend: el camino de un request",
+  cap: "Cada request cruza correlation-id, tenant y permisos antes de llegar a una vista; las reglas viven en los casos de uso, nunca en la vista.",
+  minw: 1050, W: 1490, H: 990,
+  intro: "El nivel 3 abre la API. A la izquierda, la cadena por la que pasa todo request; al centro y a la derecha, dónde vive la lógica.",
+  notes: ["Todo el camino del request es síncrono: middleware, permisos, vista, caso de uso, ORM, auditoría, bus de eventos y envío del email.", "El evento se emite después del commit: si el email falla, la cita ya está guardada y la notificación queda como fallida.", "Lo único asíncrono son los recordatorios: Redis entrega la tarea al worker, que reutiliza el mismo caso de uso de notificaciones.", "Lo rojo es la frontera de seguridad: tenant, permisos, managers filtrados y auditoría.", "Sin organización en el contexto, TenantAwareManager devuelve vacío, no todo.", "Un módulo inactivo responde 404, no 403, para no revelar que existe."],
+  bounds: [[20, 120, 1260, 850, "API backend (Django + DRF) y worker"]],
+  nodes: [
+    N("spa", 40, 20, 230, 70, "external", "SPA web", "", ["request con JWT"], { go: "frontend" }),
+    N("cid", 40, 150, 230, 76, "comp", "CorrelationIdMiddleware", "core/middleware.py", ["request_id para logs"], { where: "backend/core/middleware.py" }),
+    N("org", 40, 256, 230, 86, "sens", "CurrentOrganizationMiddleware", "core/middleware.py", ["Tenant desde el JWT;", "nunca desde el body"], { where: "backend/core/middleware.py", more: "Abre tenant_scope(org_id) y lo restaura al salir, incluso si la vista lanza una excepción." }),
+    N("jwt", 40, 372, 230, 76, "comp", "JWTAuthentication", "simplejwt", ["Access 15 min · refresh 7 días"], { more: "Refresh con rotación y blacklist. Login limitado a 10/min y 100/día." }),
+    N("perm", 40, 478, 230, 76, "sens", "HasPermission", "core/permissions.py", ["RBAC recurso:accion"], { where: "backend/core/permissions.py · backend/apps/users/permissions_catalog.py" }),
+    N("mod", 40, 584, 230, 76, "comp", "ModuleActiveRequired", "core/permissions.py", ["404 si el módulo no está activo"], { where: "backend/core/permissions.py" }),
+    N("views", 40, 690, 230, 86, "comp", "ViewSets por app", "views.py + serializers.py", ["Solo E/S: validan formato", "y llaman a un caso de uso"]),
+    N("ctx", 360, 256, 240, 86, "sens", "Contexto de tenant", "core/context.py · ContextVar", ["organization_id y", "correlation-id del request"], { where: "backend/core/context.py" }),
+    N("reg", 360, 400, 240, 76, "comp", "Registro de módulos", "core/modules/registry.py", ["Qué módulos existen"], { where: "backend/core/modules/registry.py" }),
+    N("uc", 360, 545, 240, 100, "comp", "Casos de uso", "services.py · 29 …UseCase", ["Reglas, transacción,", "auditoría y eventos"], { more: "Por ejemplo CreateAppointmentUseCase, TransitionAppointmentUseCase u OpenDentalRecordUseCase." }),
+    N("errh", 360, 700, 240, 76, "comp", "Manejador de errores", "core/exception_handler.py", ["DomainError → HTTP uniforme"], { where: "backend/core/exceptions.py · backend/core/exception_handler.py", more: "Responde {code, message, details, request_id}, sin trazas." }),
+    N("mgr", 690, 236, 240, 86, "sens", "TenantAwareManager", "core/models.py", ["Filtra toda consulta", "por organization_id"], { where: "backend/core/models.py", go: "codigo" }),
+    N("disp", 690, 420, 240, 76, "comp", "Motor de disponibilidad", "scheduling/engine.py", ["Huecos libres reales"], { where: "backend/apps/scheduling/engine.py" }),
+    N("res", 690, 530, 240, 76, "comp", "Motor de reservas", "appointments/services.py", ["Anti doble reserva en Postgres"], { where: "backend/apps/appointments/services.py" }),
+    N("bus", 690, 640, 240, 76, "comp", "Bus de eventos", "core/events.py", ["Síncrono, en proceso"], { where: "backend/core/events.py", more: "Llama a cada suscriptor en el mismo hilo del request. No es una cola: si un suscriptor falla, se registra y la operación principal sigue." }),
+    N("audit", 690, 770, 240, 80, "sens", "Auditoría", "apps/audit · AuditLog", ["Inmutable: sin update", "ni delete desde la app"], { where: "backend/apps/audit/models.py", go: "codigo" }),
+    N("db", 1020, 420, 220, 100, "db", "PostgreSQL", "", ["Datos de todas", "las empresas"]),
+    N("notif", 1020, 570, 220, 86, "comp", "Notificaciones", "CreateNotificationUseCase", ["Crea la notificación y", "la envía en el acto"], { where: "backend/apps/notifications/handlers.py · services.py", more: "Envío síncrono: un servidor SMTP lento alarga la respuesta del request. Si el proveedor falla, la notificación queda como FAILED." }),
+    N("smtp", 1300, 580, 170, 66, "external", "Servidor SMTP", "externo", []),
+    N("tasks", 1020, 800, 220, 76, "comp", "Worker Celery", "notifications/tasks.py", ["Recordatorios"], { where: "backend/apps/notifications/tasks.py", more: "send_appointment_reminders recorre todas las empresas y filtra cada consulta por organization. Es idempotente: no repite un recordatorio ya enviado." }),
+    N("redis", 360, 880, 240, 60, "db", "Redis", "beat encola cada 10 min", []),
+  ],
+  edges: [["spa","cid","HTTPS JSON"],["cid","org",""],["org","jwt",""],["jwt","perm",""],["perm","mod",""],["mod","views",""],["org","ctx","fija tenant"],["mod","reg","¿activo?",1],["views","uc","invoca"],["uc","errh","DomainError"],["uc","mgr","consulta"],["mgr","ctx","lee tenant"],["mgr","db","SQL filtrado"],["uc","disp","huecos"],["uc","res","reserva"],["uc","bus","emite"],["uc","audit","registra"],["bus","notif","llama"],["notif","smtp","envía"],["redis","tasks","entrega la tarea","async"],["tasks","notif","reutiliza"]],
+},
+frontend: {
+  title: "3 · Componentes del frontend: la SPA",
+  cap: "Cada dominio tiene su carpeta en features/ con páginas, reglas puras y su api.ts; todas las llamadas pasan por un único cliente axios.",
+  minw: 900, W: 1180, H: 740,
+  intro: "El nivel 3 abre la SPA. La interfaz solo oculta lo que el usuario no puede usar; quien autoriza es siempre el backend.",
+  notes: ["Cada llamada a la API es un request/respuesta: la pantalla espera el resultado y muestra un estado de carga, sin bloquear la interfaz.", "Las páginas de módulo se descargan bajo demanda (lazy) la primera vez que se abren.", "El cliente axios renueva el token una sola vez aunque fallen varias peticiones juntas.", "Tema claro/oscuro con tokens de color; ningún componente fija colores."],
+  bounds: [[20, 140, 1140, 580, "SPA web (React)"]],
+  nodes: [
+    N("user", 40, 30, 200, 80, "person", "Personal", "", ["en el navegador"]),
+    N("pub", 320, 30, 230, 80, "comp", "Páginas públicas", "prerender SSG", ["Portada, funcionalidades, login"], { where: "frontend/src/routes/publicRoutes.tsx · frontend/src/entry-server.tsx" }),
+    N("main", 40, 180, 200, 80, "comp", "main.tsx", "arranque", ["Tema y ErrorBoundary"], { where: "frontend/src/main.tsx" }),
+    N("router", 320, 180, 230, 80, "comp", "App.tsx · Router", "react-router 7", ["49 rutas; módulos con lazy()"], { where: "frontend/src/App.tsx" }),
+    N("auth", 40, 310, 200, 96, "sens", "AuthProvider", "features/auth", ["Empresa, módulos activos", "y permisos efectivos"], { where: "frontend/src/features/auth/AuthContext.tsx", more: "Carga GET /organizations/me/ y GET /users/me/ al iniciar sesión." }),
+    N("guards", 320, 310, 230, 96, "sens", "ProtectedRoute · ModuleRoute", "routes/", ["Sesión y módulo activo;", "si no, a login o agenda"], { where: "frontend/src/routes/" }),
+    N("layout", 320, 460, 230, 80, "comp", "AppLayout", "SidebarNav · TopBar", ["Menú según módulo y permiso"], { where: "frontend/src/components/AppLayout.tsx · navigation.ts" }),
+    N("features", 630, 450, 240, 100, "comp", "features/<dominio>/", "21 dominios", ["Páginas, reglas puras", "probadas y api.ts tipado"], { where: "frontend/src/features/" }),
+    N("ui", 630, 610, 240, 76, "comp", "components/ui", "sistema de diseño", ["Accesible, claro y oscuro"], { where: "frontend/src/components/ui/ · docs/design-system.md" }),
+    N("lib", 920, 460, 220, 80, "comp", "lib/", "utilidades puras", ["Errores sin jerga, formato,", "hora del negocio"], { where: "frontend/src/lib/" }),
+    N("hooks", 920, 610, 220, 76, "comp", "hooks/", "", ["useAsyncResource, useTheme…"], { where: "frontend/src/hooks/" }),
+    N("client", 630, 250, 240, 90, "sens", "api/client.ts", "axios", ["Bearer + refresh único", "ante 401"], { where: "frontend/src/api/client.ts" }),
+    N("store", 920, 260, 220, 70, "sens", "tokenStorage", "localStorage", ["Tokens de sesión"], { where: "frontend/src/lib/tokenStorage.ts" }),
+    N("api", 920, 30, 220, 80, "external", "API backend", "/api/…", ["HTTPS JSON"], { go: "backend" }),
+  ],
+  edges: [["user","main",""],["main","auth","monta"],["main","router",""],["router","pub","públicas"],["router","guards","privadas"],["guards","layout",""],["layout","features","pantallas"],["features","ui","usa"],["features","lib","usa"],["features","hooks","usa"],["features","client","llamadas tipadas"],["client","store","tokens"],["client","api","HTTPS JSON"]],
+},
+codigo: {
+  title: "4 · Código: cómo se cumple el aislamiento por empresa",
+  cap: "Todo modelo de negocio hereda de TenantAwareModel, cuyo manager por defecto filtra por la empresa del contexto; AuditLog replica la regla y además es inmutable.",
+  minw: 900, W: 1180, H: 700,
+  intro: "El nivel 4 muestra las clases donde se cumple la regla #1: ninguna consulta puede devolver datos de otra empresa.",
+  notes: ["objects filtra siempre; all_objects no filtra y queda para plataforma y tareas de sistema.", "Los datos clínicos están en ClinicalProfile, en el core, para reutilizarse en otros módulos de salud.", "En datos clínicos, la auditoría guarda qué campos cambiaron, nunca su contenido."],
+  nodes: [
+    N("audit", 60, 30, 250, 170, "class-sens", "AuditLog", "«inmutable»", ["organization  FK, admite nulo", "action · entity_type", "changes  JSON", "correlation_id", "save()  sin update", "delete()  PermissionError"], { where: "backend/apps/audit/models.py", more: "No hereda de TenantAwareModel porque hay eventos de plataforma sin empresa; su manager replica el mismo filtro." }),
+    N("org", 60, 270, 250, 120, "class", "Organization", "", ["id  UUID", "name", "timezone", "default_currency"], { where: "backend/apps/organizations/models.py" }),
+    N("tam", 420, 40, 320, 170, "class-key", "TenantAwareModel", "«abstract»", ["id  UUID", "organization  FK obligatoria", "objects = TenantAwareManager()", "all_objects = UnscopedManager()"], { where: "backend/core/models.py" }),
+    N("tmgr", 850, 20, 300, 120, "class-sens", "TenantAwareManager", "", ["get_queryset()", "filtra por el tenant del contexto", "sin contexto → none()"], { where: "backend/core/models.py" }),
+    N("umgr", 850, 180, 300, 96, "class", "UnscopedManager", "", ["get_queryset()  sin filtro", "solo plataforma y sistema"], { where: "backend/core/models.py" }),
+    N("cust", 60, 480, 250, 130, "class", "Customer", "apps/customers", ["first_name · last_name", "document_number", "phone · email"], { where: "backend/apps/customers/models.py" }),
+    N("cp", 420, 460, 320, 200, "class-sens", "ClinicalProfile", "apps/clinical", ["customer  1:1", "clinical_record_number", "  único por empresa", "allergies · current_medication", "personal_history", "legal_representative_name"], { where: "backend/apps/clinical/models.py" }),
+    N("dr", 850, 470, 300, 160, "class", "DentalRecord", "apps/modules/dental", ["clinical_profile  1:1", "opened_at · opened_by", "opened_branch", "archive_status"], { where: "backend/apps/modules/dental/models.py" }),
+  ],
+  edges: [["audit","org","organization"],["tam","org","organization"],["tam","tmgr","objects"],["tam","umgr","all_objects"],["cust","tam","hereda","inh"],["cp","tam","hereda","inh"],["dr","tam","hereda","inh"],["cp","cust","1:1"],["dr","cp","1:1"]],
+},
+};
+
+/* ---------- Piscinas ---------- */
+const COL0 = 190, STEP = 185, TW = 160, TH = 66;
+function lanesView(cfg) {
+  const geo = []; let y = 20;
+  for (const l of cfg.lanes) { const rows = l.rows || 1, h = rows * 104 + 16; geo.push({ ...l, y, h, rows }); y += h; }
+  const cols = Math.max(...cfg.items.map(i => i[1])) + 1;
+  const W = COL0 + cols * STEP + 10, H = y + 20;
+  const nodes = cfg.items.map(([id, c, l, r, k, title, lines, info]) => {
+    const g = geo[l], w = k === "decision" ? 130 : TW, h = k === "decision" ? 78 : TH;
+    const cy = g.y + 8 + 52 + (r || 0) * 104;
+    return N(id, COL0 + c * STEP + (STEP - 25 - w) / 2, cy - h / 2, w, h, k, title, "", lines, info || {});
+  });
+  return { ...cfg, W, H, laneGeo: geo, nodes, minw: Math.round(W * 0.62) };
+}
+
+V.cita = lanesView({
+  title: "Proceso: el ciclo de vida de una cita",
+  cap: "La cita cruza cinco piscinas; el traspaso crítico es la reserva, donde Postgres deja pasar solo a una de dos recepcionistas que piden el mismo hueco.",
+  intro: "Común a todos los rubros. Las reglas salen de VALID_TRANSITIONS y de los casos de uso de citas y pagos.",
+  notes: ["Síncrono: reservar, confirmar, cobrar y el email de confirmación, que sale en el mismo request después de guardar.", "Asíncrono: solo el recordatorio, que beat encola cada 10 minutos y envía el worker.", "Pendiente → Confirmada → (En espera) → En proceso → Completada. Otro salto responde 409.", "Reprogramar crea una cita nueva y deja la original como «Reprogramada».", "Si el email falla, la cita igual queda creada y la notificación se marca como fallida.", "El pago puede registrarse antes o después; la cita calcula sola si está pagada o parcial."],
+  lanes: [{ name: "Cliente", sub: "" }, { name: "Recepción", sub: "citas y pagos" }, { name: "Profesional", sub: "" }, { name: "Plataforma · API", sub: "síncrono", rows: 2 }, { name: "Worker Celery", sub: "asíncrono" }],
+  items: [
+    ["c1", 0, 0, 0, "start", "Pide una cita", ["por teléfono o", "en persona"]],
+    ["r1", 0, 1, 0, "task", "Busca al cliente", ["o lo registra"]],
+    ["r2", 1, 1, 0, "task", "Elige servicio,", ["profesional y hueco"]],
+    ["s1", 1, 3, 0, "data", "Motor de", ["disponibilidad"], { where: "backend/apps/scheduling/engine.py" }],
+    ["s2", 2, 3, 0, "data", "Motor de reservas", ["constraint en Postgres"], { where: "backend/apps/appointments/services.py" }],
+    ["s6", 2, 3, 1, "err", "409: el hueco", ["ya se reservó"], { more: "Cubierto por test_concurrency.py y por el E2E de dos recepcionistas." }],
+    ["s3", 3, 3, 0, "data", "Cita «Pendiente»", ["+ AuditLog"]],
+    ["r3", 3, 1, 0, "task", "Confirma la cita", []],
+    ["r6", 4, 1, 0, "task", "Reprograma o", ["cancela, confirmando"], { more: "Reprogramar crea una cita nueva; cancelar pide confirmación en pantalla." }],
+    ["s4", 4, 3, 0, "data", "«Confirmada»", []],
+    ["n1", 5, 3, 1, "data", "Envía el email", ["en el mismo request"], { where: "backend/apps/notifications/handlers.py", more: "Síncrono: el handler del evento llama al proveedor de email antes de responder. La cita ya está guardada." }],
+    ["c2", 5, 0, 0, "task", "Recibe la", ["confirmación"]],
+    ["n2", 6, 4, 0, "task", "Beat encola cada", ["10 min la tarea"], { where: "backend/config/settings/base.py · CELERY_BEAT_SCHEDULE" }],
+    ["n3", 7, 4, 0, "task", "El worker envía el", ["recordatorio una vez"], { where: "backend/apps/notifications/tasks.py" }],
+    ["c3", 7, 0, 0, "task", "Recibe el", ["recordatorio"]],
+    ["c4", 8, 0, 0, "decision", "¿Llega?", []],
+    ["r4", 9, 1, 0, "task", "Marca", ["«No asistió»"]],
+    ["p1", 9, 2, 0, "task", "Inicia la atención", ["«En proceso»"]],
+    ["p2", 10, 2, 0, "task", "Atiende y marca", ["«Completada»"], { more: "Aquí entra la operación del módulo: orden de trabajo, pedido, caso o expediente." }],
+    ["r5", 11, 1, 0, "task", "Registra el pago", ["total o parcial"]],
+    ["s5", 12, 3, 0, "data", "payment_status", ["Pagada · Parcial"], { where: "backend/apps/payments/services.py" }],
+  ],
+  edges: [["c1","r1",""],["r1","r2",""],["r2","s1","consulta huecos"],["r2","s2","reserva"],["s2","s6","tomado"],["s6","r2","elige otro"],["s2","s3","ok"],["s3","r3",""],["r3","r6","cambio",1],["r3","s4",""],["s4","n1","evento"],["n1","c2",""],["n2","n3","","async"],["n3","c3",""],["c3","c4",""],["c4","r4","no"],["c4","p1","sí"],["p1","p2",""],["p2","r5","cobra"],["r5","s5",""]],
+});
+
+V.laboratorio = lanesView({
+  title: "Proceso: pedido de laboratorio con separación de funciones",
+  cap: "Las pruebas avanzan etapa por etapa sin saltos; validar el resultado es lo único reservado a quien tiene lab_results:write.",
+  intro: "Reglas de VALID_LAB_TEST_TRANSITIONS y de los permisos del laboratorio.",
+  notes: ["Todo el proceso es síncrono: cada paso es un request y la pantalla muestra el nuevo estado al responder.", "Solicitada → Esperando toma de muestra → Muestra tomada → En procesamiento → Resultado disponible → Validado → Entregado.", "Muestra, procesamiento y resultado los puede registrar también el administrador; validar, no (403).", "Cada lectura de un resultado clínico queda en AuditLog."],
+  lanes: [{ name: "Paciente", sub: "" }, { name: "Recepción / Admin", sub: "del laboratorio" }, { name: "Bioquímica", sub: "lab_results:write" }, { name: "Plataforma · API", sub: "", rows: 2 }],
+  items: [
+    ["a1", 0, 0, 0, "start", "Llega con la", ["orden médica"]],
+    ["e1", 0, 1, 0, "task", "Crea el pedido", ["con sus pruebas"]],
+    ["i1", 1, 3, 0, "data", "«Solicitada»", ["lab_order.created"]],
+    ["e2", 2, 1, 0, "task", "Marca «Esperando", ["toma de muestra»"]],
+    ["b1", 3, 2, 0, "task", "Registra la", ["muestra"]],
+    ["i2", 4, 3, 0, "data", "«Muestra tomada»", []],
+    ["b2", 5, 2, 0, "task", "Inicia el", ["procesamiento"]],
+    ["b3", 6, 2, 0, "task", "Registra valor,", ["unidad y rango"]],
+    ["i3", 7, 3, 0, "data", "«Resultado", ["disponible»"]],
+    ["e4", 7, 1, 0, "task", "Admin intenta", ["validar"]],
+    ["b4", 8, 2, 0, "decision", "¿Correcto?", []],
+    ["i5", 8, 3, 1, "err", "403: falta", ["lab_results:write"], { more: "La pantalla explica: «Solo quien tiene permiso para validar resultados clínicos puede hacerlo.»" }],
+    ["b5", 9, 2, 0, "task", "Valida, con", ["confirmación"]],
+    ["i4", 10, 3, 0, "data", "«Validado»", ["+ AuditLog"]],
+    ["e3", 11, 1, 0, "task", "Entrega", ["«Entregado»"]],
+    ["a2", 12, 0, 0, "start", "Recibe sus", ["resultados"]],
+  ],
+  edges: [["a1","e1",""],["e1","i1",""],["i1","e2",""],["e2","b1",""],["b1","i2",""],["i2","b2",""],["b2","b3",""],["b3","i3",""],["i3","b4",""],["b4","b3","no: corrige"],["b4","b5","sí"],["e4","i5","sin permiso",1],["b5","i4",""],["i4","e3",""],["e3","a2",""]],
+});
+
+V.odontologia = lanesView({
+  title: "Proceso: expediente odontológico (Fase 17.1)",
+  cap: "Recepción agenda pero no lee la historia; la odontóloga abre y actualiza el expediente, y cada lectura y cambio queda auditado sin copiar datos clínicos.",
+  intro: "Primera entrega del módulo dental. La atención clínica con odontograma llega en la Fase 17.2.",
+  notes: ["Todo el proceso es síncrono: abrir, leer y actualizar el expediente, y su auditoría, ocurren dentro del request.", "El expediente pertenece a la empresa, no a la sede, para conservar una sola historia cuando haya varias sedes.", "El número de historia clínica es único por empresa (000001, 000002…).", "Para menores de edad, la pantalla avisa que falta el representante legal."],
+  lanes: [{ name: "Recepción", sub: "sin dental_records:*" }, { name: "Odontóloga", sub: "dental_records:read/write", rows: 2 }, { name: "Plataforma · API", sub: "", rows: 2 }],
+  items: [
+    ["r1", 0, 0, 0, "start", "Registra o busca", ["al cliente"]],
+    ["r2", 1, 0, 0, "task", "Agenda la cita", []],
+    ["l0", 1, 2, 1, "err", "403 y sin menú", ["para recepción"]],
+    ["o1", 2, 1, 0, "task", "Busca por HC,", ["cédula o nombre"]],
+    ["o2", 3, 1, 0, "decision", "¿Tiene", ["expediente?"]],
+    ["o3", 3, 1, 1, "task", "Abre el expediente", ["con perfil inicial"]],
+    ["l2", 3, 2, 1, "err", "409: ya tiene", ["expediente"]],
+    ["l1", 4, 2, 0, "data", "Asigna HC única", ["en la empresa"], { where: "backend/apps/clinical/services.py" }],
+    ["o4", 5, 1, 0, "task", "Revisa la ficha:", ["alergias destacadas"], { where: "frontend/src/features/dental/DentalRecordPage.tsx" }],
+    ["l3", 6, 2, 0, "data", "AuditLog: lectura", ["sin datos clínicos"]],
+    ["o5", 6, 1, 0, "task", "Actualiza antecedentes", ["y adjunta documentos"]],
+    ["l4", 7, 2, 0, "data", "AuditLog: qué campos", ["cambiaron"]],
+  ],
+  edges: [["r1","r2",""],["r1","l0","intenta abrir la ficha",1],["r2","o1",""],["o1","o2",""],["o2","o3","no"],["o2","o4","sí"],["o3","l1",""],["o3","l2","duplicado",1],["l1","o4",""],["o4","l3","lectura"],["o4","o5",""],["o5","l4",""]],
+});
+
+/* ---------- Dibujo ---------- */
+const cls = { person: "f-blue", "person-plan": "f-plan", system: "f-blue", container: "f-blue", external: "f-grey", "external-plan": "f-plan", plan: "f-plan", comp: "f-tint", sens: "f-sens", db: "f-tint", class: "f-tint", "class-key": "f-tint", "class-sens": "f-sens", start: "f-start", task: "f-task", decision: "f-task", data: "f-data", err: "f-err" };
+const onDark = k => ["person", "system", "container", "external"].includes(k);
+const isClass = k => k.startsWith("class");
+
+function shape(n) {
+  const c = `shape ${cls[n.k]}`;
+  if (n.k === "db" || n.k === "data") {
+    const ry = n.k === "data" ? 7 : 10;
+    return `<path class="${c}" d="M${n.x} ${n.y + ry}a${n.w / 2} ${ry} 0 0 1 ${n.w} 0v${n.h - 2 * ry}a${n.w / 2} ${ry} 0 0 1 ${-n.w} 0z"/><path class="e" d="M${n.x} ${n.y + ry}a${n.w / 2} ${ry} 0 0 0 ${n.w} 0"/>`;
+  }
+  if (n.k === "decision") {
+    const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+    return `<polygon class="${c}" points="${cx},${n.y} ${n.x + n.w},${cy} ${cx},${n.y + n.h} ${n.x},${cy}"/>`;
+  }
+  const rx = n.k.startsWith("person") ? 26 : n.k === "start" ? n.h / 2 : 7;
+  let s = `<rect class="${c}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${rx}"/>`;
+  if (n.k.startsWith("person")) s += `<circle class="${c}" cx="${n.x + n.w / 2}" cy="${n.y - 2}" r="14"/>`;
+  return s;
+}
+
+function label(n) {
+  const on = onDark(n.k) ? " t-on" : "";
+  const cx = n.x + n.w / 2;
+  if (isClass(n.k)) {
+    let s = `<text class="t tt${on}" x="${cx}" y="${n.y + 24}" text-anchor="middle">${esc(n.title)}</text>`;
+    let y = n.y + 24;
+    if (n.tech) { y += 16; s += `<text class="t tc" x="${cx}" y="${y}" text-anchor="middle">${esc(n.tech)}</text>`; }
+    y += 12;
+    s += `<line class="sep" x1="${n.x}" x2="${n.x + n.w}" y1="${y}" y2="${y}"/>`;
+    n.lines.forEach((l, i) => { s += `<text class="ca" x="${n.x + 12}" y="${y + 20 + i * 18}">${esc(l)}</text>`; });
+    return s;
+  }
+  const rows = [[n.title, "tt", 17]];
+  if (n.tech) rows.push([n.tech, "tc", 15]);
+  n.lines.forEach(l => rows.push([l, "td", 15]));
+  const lane = ["start", "task", "decision", "data", "err"].includes(n.k);
+  if (lane) { rows[0][1] = "td"; rows[0][2] = 15; }
+  const total = rows.reduce((a, r) => a + r[2], 0);
+  let y = n.y + n.h / 2 - total / 2 + 12;
+  return rows.map(([t, c, h]) => { const s = `<text class="t ${c}${on}" x="${cx}" y="${y}" text-anchor="middle">${esc(t)}</text>`; y += h; return s; }).join("");
+}
+
+function clip(n, tx, ty) {
+  const cx = n.x + n.w / 2, cy = n.y + n.h / 2, dx = tx - cx, dy = ty - cy;
+  if (!dx && !dy) return [cx, cy];
+  const hw = n.w / 2 + 3, hh = n.h / 2 + 3;
+  const s = n.k === "decision" ? 1 / (Math.abs(dx) / hw + Math.abs(dy) / hh) : Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+  return [cx + dx * s, cy + dy * s];
+}
+
+function draw(key) {
+  const v = V[key], by = Object.fromEntries(v.nodes.map(n => [n.id, n]));
+  let s = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="mk-a" d="M0 0L10 5L0 10z"/></marker><marker id="ih" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="13" markerHeight="13" orient="auto"><path class="mk-h" d="M1 1L11 6L1 11z"/></marker></defs>`;
+  if (v.laneGeo) v.laneGeo.forEach((g, i) => {
+    s += `<rect class="${i % 2 ? "lane2" : "lane"}" x="10" y="${g.y}" width="${v.W - 20}" height="${g.h}"/><rect class="lh" x="10" y="${g.y}" width="160" height="${g.h}"/>`;
+    s += `<text class="t lt" x="22" y="${g.y + g.h / 2 - (g.sub ? 2 : -4)}">${esc(g.name)}</text>`;
+    if (g.sub) s += `<text class="t ls" x="22" y="${g.y + g.h / 2 + 15}">${esc(g.sub)}</text>`;
+  });
+  (v.bounds || []).forEach(([x, y, w, h, t]) => { s += `<rect class="bd" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/><text class="t bdl" x="${x + 14}" y="${y + h - 12}">${esc(t)}</text>`; });
+  const labels = [];
+  v.edges.forEach(([a, b, t, flag, via]) => {
+    const A = by[a], B = by[b], mid = n => [n.x + n.w / 2, n.y + n.h / 2];
+    const pts = via || [], first = pts[0] || mid(B), last = pts[pts.length - 1] || mid(A);
+    const p = [clip(A, ...first), ...pts, clip(B, ...last)];
+    const async = flag === "async", c = `e${flag === 1 ? " dash" : ""}${async ? " async" : ""}`;
+    s += `<polyline class="${c}" points="${p.map(q => q.join(",")).join(" ")}" marker-end="url(#${flag === "inh" ? "ih" : async ? "aa" : "ar"})"/>`;
+    const k = Math.floor((p.length - 1) / 2), [x1, y1] = p[k], [x2, y2] = p[k + 1];
+    if (t) labels.push(`<text class="el${async ? " as" : ""}" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 4}" text-anchor="middle">${esc(t)}</text>`);
+  });
+  v.nodes.forEach(n => {
+    const name = [n.title, n.tech, ...n.lines].filter(Boolean).join(", ");
+    s += `<g class="n" tabindex="0" role="button" data-id="${esc(n.id)}" aria-label="${esc(name)}">${shape(n)}${label(n)}</g>`;
+  });
+  s += labels.join("");
+  const svg = document.getElementById("dia");
+  svg.setAttribute("viewBox", `0 0 ${v.W} ${v.H}`);
+  svg.style.minWidth = v.minw + "px";
+  svg.innerHTML = s;
+  document.getElementById("vt").textContent = v.title;
+  document.getElementById("vc").textContent = v.cap;
+}
+
+/* ---------- Panel ---------- */
+const NAMES = { contexto: "Contexto", contenedores: "Contenedores", backend: "Componentes del backend", frontend: "Componentes del frontend", codigo: "Código", cita: "Cita", laboratorio: "Laboratorio", odontologia: "Odontología" };
+let cur = "contexto";
+const panel = document.getElementById("panel");
+
+function overview() {
+  const v = V[cur];
+  panel.innerHTML = `<h3>Qué mirar</h3><p>${esc(v.intro)}</p><ul>${v.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul><p class="hint">Toca o enfoca una caja con el teclado para ver su detalle.</p>`;
+  document.querySelectorAll(".n.sel").forEach(g => g.classList.remove("sel"));
+}
+
+function detail(id) {
+  const n = V[cur].nodes.find(x => x.id === id);
+  if (!n) return;
+  document.querySelectorAll(".n").forEach(g => g.classList.toggle("sel", g.dataset.id === id));
+  const body = isClass(n.k) ? `<ul>${n.lines.map(l => `<li><code>${esc(l.trim())}</code></li>`).join("")}</ul>` : `<p>${esc(n.lines.join(" "))}</p>`;
+  panel.innerHTML = `<h3>${esc(n.title)}</h3>${n.tech ? `<p class="tech">${esc(n.tech)}</p>` : ""}${body}${n.more ? `<p>${esc(n.more)}</p>` : ""}${n.where ? `<p class="where">Dónde está: <code>${esc(n.where)}</code></p>` : ""}<div class="row">${n.go ? `<button class="pri" id="go">Ver ${esc(NAMES[n.go].toLowerCase())}</button>` : ""}<button id="back">Volver a la vista</button></div>`;
+  document.getElementById("back").onclick = overview;
+  const go = document.getElementById("go");
+  if (go) go.onclick = () => { location.hash = n.go; };
+}
+
+function show() {
+  const h = location.hash.slice(1);
+  cur = V[h] ? h : "contexto";
+  document.querySelectorAll("nav a").forEach(a => { if (a.getAttribute("href") === "#" + cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  draw(cur);
+  overview();
+}
+
+const dia = document.getElementById("dia");
+dia.addEventListener("click", e => { const g = e.target.closest(".n"); if (g) detail(g.dataset.id); });
+dia.addEventListener("keydown", e => { const g = e.target.closest(".n"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); detail(g.dataset.id); } });
+dia.addEventListener("focusin", e => { const g = e.target.closest(".n"); if (g) detail(g.dataset.id); });
+addEventListener("hashchange", show);
+show();
+}
+</script>
+</body>
+</html>
