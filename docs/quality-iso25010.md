@@ -38,5 +38,5 @@ Estos objetivos se revisan y ajustan si la experiencia de una fase muestra que u
 | Adecuación funcional | Búsqueda que entiende nombre y apellido juntos | Clientes y búsqueda global encuentran «Carlos Andrade»; antes, 0 resultados | `tests/test_search.py`, pruebas de API |
 | Fiabilidad | Sin errores 500 bajo carga en desarrollo | Corregido el agotamiento de conexiones a PostgreSQL con `runserver` | `tests/test_settings_dev.py` |
 | Mantenibilidad | Cobertura ≥ 80 % global, ≥ 90 % en lo crítico | Backend 91 % (código de Odontología y perfil clínico 94–100 %); frontend 87 % de líneas. **Pendientes:** `core/owner_access.py` 59 % y `core/permissions.py` 80 % | `pytest --cov`, `npm run test:coverage` |
-| Seguridad | 0 hallazgos críticos o altos abiertos | **No se cumple:** `npm audit` reporta 2 críticos y 7 altos (ver `docs/security-iso27001.md`) | `npm audit`, 2026-12-21 |
+| Seguridad | 0 hallazgos críticos o altos abiertos | **Producción: se cumple** (0 tras actualizar `axios`, `follow-redirects` y `react-router`). **Desarrollo: no se cumple:** 2 críticos y 4 altos en herramientas de build y pruebas. Detalle en `docs/security-iso27001.md` | `npm audit --omit=dev` y `npm audit`, 2026-12-21 |
 

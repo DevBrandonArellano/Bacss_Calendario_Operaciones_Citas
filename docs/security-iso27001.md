@@ -50,7 +50,7 @@ Arrastres por compatibilidad con Django 5.2: DRF 3.16.1, psycopg 3.2, celery 5.5
 
 **Automatización pendiente (Fase 13):** correr ambos audits en CI y fallar el build ante vulnerabilidades de severidad alta o crítica, para que esta revisión deje de ser manual.
 
-### 2026-12-21 — revisión al cerrar Odontología MVP-A (abierta)
+### 2026-12-21 — revisión al cerrar Odontología MVP-A (producción cerrada; desarrollo abierto)
 
 `pip-audit` no se volvió a correr en esta revisión. `npm audit` reporta **20 hallazgos: 2 críticos, 7 altos y 11 moderados**. Todos tienen actualización disponible, pero **todavía no se aplicó**.
 
@@ -64,7 +64,20 @@ Arrastres por compatibilidad con Django 5.2: DRF 3.16.1, psycopg 3.2, celery 5.5
 | `ws`, `js-yaml`, `source-map-js`, `brace-expansion` | Alta | No, herramientas de desarrollo y build |
 | `vitest`, `@vitest/coverage-v8`, `@typescript-eslint/*`, `minimatch` | Moderada | No |
 
-**Acción pendiente:** actualizar primero las tres dependencias de producción, volver a correr las suites unitaria y E2E y registrar aquí el cierre. Mientras tanto, el objetivo de ISO 25010 «0 hallazgos críticos/altos» no se cumple.
+**Cierre de las dependencias de producción (2026-12-21).** Las tres se actualizaron dentro de su versión mayor, sin cambios de código:
+
+| Componente | De → a | Avisos cerrados |
+|---|---|---|
+| `axios` | 1.19.0 → 1.22.0 | 12 altos: prototype pollution, inyección de cabeceras, ReDoS, SSRF por redirecciones y bypass de proxy |
+| `follow-redirects` (vía axios) | 1.16.0 → 1.16.3 | 3 altos: credenciales que seguían una redirección a otro origen |
+| `react-router` / `react-router-dom` | 7.18.2 → 7.18.8 | 6 altos: open redirect, XSS, ReDoS, bypass de CSRF y prototype pollution |
+
+**Verificación:**
+- `npm audit --omit=dev` reporta **0 vulnerabilidades**.
+- Vitest 508/508; `tsc -b`, `tsc -p e2e`, eslint y build sin errores.
+- Suite E2E de Playwright: 171/171 contra el backend real.
+
+**Sigue abierto (solo entorno de desarrollo y build, no llega al navegador):** 16 hallazgos, de ellos 2 críticos (`vite` y `cross-spawn`), 4 altos (`ws`, `js-yaml`, `source-map-js` y `brace-expansion`) y 10 moderados (`vitest` y `@typescript-eslint/*`, entre otros). Varios requieren un salto de versión mayor (`vite`, `vitest`), así que se tratarán en un cambio aparte con su propia verificación.
 
 ## Cambios que afectan a controles (2026-12-21, Odontología MVP-A)
 
