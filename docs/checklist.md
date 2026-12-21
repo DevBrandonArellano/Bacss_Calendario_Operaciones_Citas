@@ -330,53 +330,70 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [x] Pantalla Auditoría con filtros y exportación CSV auditada
 - [ ] Pendiente (Fase 14): IP real detrás de Nginx (`X-Forwarded-For` de confianza) y política de retención de auditoría
 
-## Fase 16 — Varias sedes como capacidad del core (transversal, aprobada 2026-12-21)
+## Fase 16 — Varias sedes como capacidad del core (transversal) — POSPUESTA
 
-Aplica a todos los rubros (Taller, Laboratorio, Tienda, Legal y Odontología), no solo a odontología. El alcance exacto se define en la auditoría de la Fase 17.0.
+**Decisión 2026-12-21:** el MVP de Odontología va sin sedes, pero diseñado para tenerlas (historia clínica de la empresa, atención con sede obligatoria, listados con `?branch=`, permisos que no dependen de la sede). Esta fase se activa cuando un cliente con varias sedes la necesite. Aplica a todos los rubros.
 
-- [ ] Auditoría por módulo: qué entidades tienen sucursal propia, cuáles la heredan y cuáles no la tienen (motos/órdenes, pedidos/muestras, inventario por sede, casos/audiencias, citas)
-- [ ] Verificar brechas del core: profesional en varias sedes, usuario limitado a ciertas sedes, filtro por sede en listados y reportes, sede activa en la interfaz
-- [ ] Definir el modelo de alcance: datos de toda la empresa (cliente/paciente, historial) frente a datos de una sede (atención, orden, pedido, stock)
-- [ ] ADR de la decisión de alcance por sede
-- [ ] Implementación en el core: asignación de usuarios a sedes, filtrado y auditoría
-- [ ] Tests: acceso entre sedes de la misma empresa y aislamiento entre empresas
-- [ ] Regresión en verde de Taller, Laboratorio, Tienda y Legal
-- [ ] Frontend: selector o filtro de sede con el sistema de diseño (claro/oscuro, WCAG 2.1 AA)
-- [ ] Docs (`erd.md`, `auth-rbac.md`, `module-system.md`) y seed con una empresa de 2 sedes
+- [x] Auditoría por módulo de cómo se usa la sede (hecha en la 17.0; ver la especificación)
+- [x] Brechas del core verificadas: profesional en una sede o en todas, horario del profesional sin sede, sin alcance de usuario por sede, sin filtro de sede en reportes
+- [ ] Profesional en varias sedes (`Employee.branches`, M2M con migración de datos)
+- [ ] El motor respeta la sede del horario del profesional
+- [ ] Filtro `?branch=` en citas y reportes
+- [ ] Bajo demanda: restringir usuarios a ciertas sedes; sede en órdenes de Taller, Laboratorio y Legal
+- [ ] ADR de alcance por sede
+- [ ] Tests entre sedes, aislamiento entre empresas y regresión de los 4 módulos
 - [ ] Commit convencional propuesto
 
-## Fase 17 — Módulo Odontología (aprobada 2026-12-21)
+## Fase 17 — Módulo Odontología con metodología Lean (aprobada 2026-12-21)
 
-Consultorios individuales y clínicas con varios profesionales y sedes, en Ecuador. Reutiliza agenda, disponibilidad, reservas, usuarios, sucursales, pagos, notificaciones, documentos y auditoría del core. No depende de otros módulos sectoriales.
+Consultorios y clínicas dentales en Ecuador. Se construye un MVP, se prueba con 1 o 2 consultorios piloto y los incrementos se deciden con lo que digan los usuarios. Lean recorta funciones, no controles: aislamiento, permisos clínicos, inmutabilidad de lo firmado y auditoría van desde el MVP. Especificación: https://claude.ai/artifact/43BnTjLkbku4yvamHDRUTU
 
 ### 17.0 — Auditoría y especificación (sin código)
 
-- [ ] Auditoría verificada en código: matriz de estado real (implementado, parcial, solo documentado, inexistente, deuda) con qué se reutiliza, amplía, corrige o crea
-- [ ] Brechas y riesgos, y contradicciones entre la documentación y el código
-- [ ] Decisión sobre la persona/paciente (Cliente más perfil clínico, paciente compartido o `Patient` actual) con alternativas comparadas
-- [ ] Modelo de dominio y diagrama ER en Mermaid (separando core y módulo, con el alcance empresa/sede de cada entidad)
-- [ ] Diseño del odontograma: numeración FDI, superficies, simbología del Formulario 033, estado histórico reconstruible a partir de datos
-- [ ] Ciclo de la atención (borrador → validada → cerrada → adenda) y reglas de integridad clínica
-- [ ] Matriz de permisos combinables con plantillas de rol (odontólogo, especialista, asistente, recepción, administrador de sede)
-- [ ] Flujos funcionales, pantallas y navegación
-- [ ] Revisión normativa con fuentes oficiales vigentes (Formulario 033 y su manual, 001, 024, Reglamento de Información Confidencial, LOPDP), separando obligación confirmada de interpretación a validar
-- [ ] Estrategia de pruebas y plan por fases con criterios de aceptación
-- [ ] **Visto bueno del usuario a la especificación**
+- [x] Auditoría verificada en código y matriz de reutilizar / extender / corregir / crear
+- [x] Brechas, riesgos y 4 contradicciones entre la documentación y el código
+- [x] Decisión sobre el paciente: `Customer` + `ClinicalProfile` en el core (opción A)
+- [x] Modelo de dominio y diagrama ER en Mermaid
+- [x] Diseño del odontograma: FDI, superficies, eventos que solo se agregan, reconstrucción por fecha
+- [x] Ciclo de la atención: borrador → firmada → adendas
+- [x] Matriz de permisos clínicos con plantillas de rol
+- [x] Flujos, pantallas y navegación
+- [x] Revisión normativa con fuentes identificadas — *texto primario del AM 00115-2021 y del AM 5216 pendiente de leer y de validación jurídica*
+- [x] Estrategia de pruebas y plan Lean con hipótesis y métricas
+- [x] **Visto bueno del usuario** (2026-12-21: plan Lean aprobado, MVP sin sedes)
 
-### 17.1 a 17.7 — Implementación (se detalla al aprobar la 17.0)
+### 17.1 MVP-A — Base del módulo, perfil clínico y expediente
 
-- [ ] 17.1 Base del módulo: registro, activación, configuración y permisos iniciales
-- [ ] 17.2 Pacientes e historia clínica (estructura del Formulario 033, auditoría clínica)
-- [ ] 17.3 Odontograma (dentición permanente/temporal, superficies, historial, visual accesible)
-- [ ] 17.4 Diagnósticos, procedimientos y planes de tratamiento
-- [ ] 17.5 Atenciones y evolución (cierre y correcciones trazables)
-- [ ] 17.6 Integraciones: agenda, servicios, pagos, documentos y notificaciones
-- [ ] 17.7 Reportes, seguridad, validación normativa y estabilización
-- [ ] Regresión de los módulos existentes en verde al cerrar cada subfase
+- [ ] `ModuleCode.DENTAL`, registro del módulo y nav dinámica
+- [ ] App `clinical` con `ClinicalProfile` (número de HC por empresa, emergencia, representante, alergias, medicación, antecedentes)
+- [ ] `DentalRecord` (expediente de la empresa)
+- [ ] Permisos `dental_records:*` y `dental_images:*` en el rol profesional; ninguno en recepción
+- [ ] Documentos del expediente (`dental_record`) con descarga auditada
+- [ ] Pantallas: Pacientes y Ficha (Resumen, Antecedentes, Documentos)
+- [ ] Tests: aislamiento, 403 por rol, 404 sin módulo, auditoría de lectura, duplicados
+- [ ] Commit convencional propuesto
+
+### 17.2 MVP-B — Atención, odontograma y diagnósticos (cierra el MVP)
+
+- [ ] `DentalVisit` (con sede obligatoria) borrador → firmada, `VisitAddendum`, `content_hash`
+- [ ] Odontograma: `ToothFinding`, `DentalCondition` (catálogo editable), reconstrucción por fecha
+- [ ] `Diagnosis` y `PerformedProcedure`
+- [ ] «Atender» desde la cita y atención sin cita
+- [ ] Pantallas: espacio de trabajo de la atención, odontograma accesible (teclado, claro/oscuro, móvil)
+- [ ] Tests: inmutabilidad por todas las vías, `reconstruct()`, límites FDI, accesibilidad
+- [ ] Commit convencional propuesto
+- [ ] **Hito: piloto con 1 o 2 consultorios y medición de hipótesis**
+
+### Incrementos posteriores (orden según el piloto)
+
+- [ ] Incremento 2: planes de tratamiento, consentimientos, «Agendar» desde el plan, saldo con pagos del core
+- [ ] Incremento 3: PDF del 033, reportes dentales, roles propios con plantillas, CPO/IHOS, comparación de odontogramas, convergencia del `Patient` de Laboratorio
+- [ ] Validación normativa completa y backups probados antes de vender a clínicas grandes
+- [ ] Regresión de los módulos existentes en verde en cada incremento
 
 ## Criterio de éxito final (validación end-to-end)
 
 - [ ] Crear empresa "Motors Ecuador", activar módulo Taller, 3 empleados, 20 servicios, 2 sucursales, 500 clientes, 700 motos, horarios y citas agendadas
 - [ ] Crear empresa "Laboratorio ABC" con solo Clientes, Citas y Laboratorio activos
 - [ ] Confirmar que ambas empresas operan de forma totalmente independiente, sin datos visibles entre sí
-- [ ] Crear una clínica odontológica con 2 sedes y varios odontólogos: el historial del paciente es continuo entre sedes, y la recepción no ve la historia clínica
+- [ ] Crear un consultorio odontológico con varios odontólogos: la recepción agenda pero no ve la historia clínica, y una atención firmada no se puede modificar (con 2 sedes, cuando se active la Fase 16)
