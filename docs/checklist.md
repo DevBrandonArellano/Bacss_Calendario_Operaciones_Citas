@@ -364,14 +364,18 @@ Consultorios y clínicas dentales en Ecuador. Se construye un MVP, se prueba con
 
 ### 17.1 MVP-A — Base del módulo, perfil clínico y expediente
 
-- [ ] `ModuleCode.DENTAL`, registro del módulo y nav dinámica
-- [ ] App `clinical` con `ClinicalProfile` (número de HC por empresa, emergencia, representante, alergias, medicación, antecedentes)
-- [ ] `DentalRecord` (expediente de la empresa)
-- [ ] Permisos `dental_records:*` y `dental_images:*` en el rol profesional; ninguno en recepción
-- [ ] Documentos del expediente (`dental_record`) con descarga auditada
-- [ ] Pantallas: Pacientes y Ficha (Resumen, Antecedentes, Documentos)
-- [ ] Tests: aislamiento, 403 por rol, 404 sin módulo, auditoría de lectura, duplicados
-- [ ] Commit convencional propuesto
+- [x] `ModuleCode.DENTAL`, registro del módulo y nav dinámica
+- [x] App `clinical` con `ClinicalProfile` (número de HC por empresa, emergencia, representante, alergias, medicación, antecedentes)
+- [x] `DentalRecord` (expediente de la empresa)
+- [x] Permisos `dental_records:*` y `dental_images:*` en el rol profesional; ninguno en recepción
+- [x] Documentos del expediente (`dental_record`) con descarga auditada
+- [x] Pantallas: Pacientes y Ficha (Resumen, Antecedentes, Documentos), más Abrir expediente
+- [x] Tests: aislamiento, 403 por rol, 404 sin módulo, auditoría de lectura, duplicados (pytest 449, vitest 503; cobertura del backend nuevo 99%)
+- [x] Seed: «Consultorio Dental Sonrisa» (odontóloga, recepción, dos expedientes ficticios)
+- [x] Revisión en navegador (claro/oscuro) y axe de las tres pantallas: Playwright, 36 escenarios E2E, axe 0 violaciones, celular
+- [x] E2E de todo el programa con Playwright: core, cuatro módulos, Odontología, axe en 44 pantallas × 2 temas y celular; 171 escenarios, dos corridas seguidas sin fallos (`docs/test-plan.md`)
+- [x] Defectos que encontró el E2E, cada uno con su test de regresión: búsqueda global con varias palabras, nombre accesible distinto del texto visible (WCAG 2.5.3) y conexiones agotadas en desarrollo
+- [x] Commit convencional propuesto
 
 ### 17.2 MVP-B — Atención, odontograma y diagnósticos (cierra el MVP)
 

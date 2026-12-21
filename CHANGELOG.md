@@ -6,6 +6,32 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El
 
 ## [Unreleased]
 
+### Added
+
+- **Módulo Odontología (primera entrega del MVP):**
+  - Los consultorios dentales pueden abrir el expediente de un paciente; cada uno recibe un número de historia clínica propio de la empresa (000001, 000002…).
+  - El expediente registra alergias, medicación, antecedentes, contacto de emergencia y representante legal (para menores de edad).
+  - Las alergias se muestran destacadas al abrir la ficha.
+  - Se pueden adjuntar documentos e imágenes al expediente.
+  - Solo el personal clínico ve la historia: recepción y administración agendan y cobran, pero no la leen.
+  - Cada vez que alguien abre una historia queda registrado en la auditoría, sin copiar los datos de salud.
+  - El expediente pertenece a la empresa, no a una sede, para que más adelante un paciente atendido en varias sedes conserve una sola historia.
+- **Pruebas de extremo a extremo de todo el programa con Playwright** (`npm run test:e2e`): 171 escenarios recorren en un navegador real, contra el backend, cada módulo:
+  - sesión, clientes, servicios, profesionales, horarios, citas, pagos, reportes y auditoría;
+  - Taller, Laboratorio, Tienda, Legal y Odontología.
+
+  También revisan que cada rol vea solo lo suyo, la accesibilidad de 44 pantallas en modo claro y oscuro, y el uso desde el celular.
+- Usuario demo `bioquimica@laboratorioabc.demo` para probar la validación de resultados de laboratorio.
+- **Cobertura del frontend medible** (`npm run test:coverage`).
+
+### Fixed
+
+- **Buscar clientes por nombre y apellido juntos** ahora funciona (antes «Ana Pérez» no encontraba a nadie; solo «Ana» o «Pérez» por separado). Afecta a todos los buscadores de clientes: Nueva cita, Pagos y Odontología.
+- La sección Odontología del menú ya no aparece para recepción ni administración, que no tienen acceso a la historia clínica.
+- **La búsqueda global encuentra por nombre completo:** antes «Carlos Andrade» no devolvía nada, aunque «Carlos» sí.
+- **Control por voz:** los botones y enlaces se pueden activar diciendo lo que se ve en pantalla. Antes no se podía con «Ver detalle» en los listados de los módulos, los días de la agenda y los bloques de cita.
+- En desarrollo local, la base de datos ya no rechaza conexiones con mucha actividad.
+
 > **Aviso sobre la Fase 12B (API pública):** el trabajo de esta fase se hizo en un worktree aislado que **no está en `main`**: el commit `c52255d` eliminó el worktree y no existe ninguna rama con ese código (`backend/apps/integrations/` no existe). Por eso sus entradas ya no aparecen en "Added": esas capacidades **no forman parte del producto actual** y quedan por rehacer desde `docs/superpowers/plans/2026-08-16-fase-12b-public-api.md`. Lo que se había construido (y se perdió) era:
 >
 > - **Gestión de credenciales para integraciones de terceros**: las empresas ahora pueden crear y revocar sus propias API Keys y clientes OAuth2 desde `/api/integrations/`, para que sistemas externos (ERPs, herramientas de terceros) puedan conectarse a su cuenta sin compartir contraseñas de usuario. Cada credencial declara qué puede hacer (permisos granulares) y solo puede ver/modificar datos de la empresa que la creó — nunca de otra.

@@ -42,6 +42,13 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("legal:read", "Ver casos, cronología, audiencias y tareas (dato sensible, módulo Legal)"),
     ("legal:write", "Crear/editar casos, audiencias y tareas (módulo Legal)"),
     ("legal:read_all", "Ver todos los casos de la organización, no solo los propios (módulo Legal)"),
+    (
+        "dental_records:read",
+        "Ver el expediente odontológico y su perfil clínico (dato sensible; cada apertura queda auditada)",
+    ),
+    ("dental_records:write", "Abrir expedientes y editar el perfil clínico (módulo Odontología)"),
+    ("dental_images:read", "Ver radiografías, fotos e informes del expediente odontológico"),
+    ("dental_images:write", "Subir radiografías, fotos e informes al expediente odontológico"),
     ("reports:read", "Ver el dashboard y los reportes operativos"),
     (
         "reports:financial",
@@ -130,6 +137,14 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "store:write",
         "legal:read",
         "legal:write",
+        # Odontología: el personal clínico ve todo el expediente de la empresa
+        # (continuidad de la historia). El alcance "solo mis pacientes" llega con
+        # los roles propios por empresa (Incremento 3). Recepción y Administración
+        # de empresa no reciben ningún permiso clínico.
+        "dental_records:read",
+        "dental_records:write",
+        "dental_images:read",
+        "dental_images:write",
         # Sin `legal:read_all`: alcance sobre lo propio, solo ve los casos
         # donde es `responsible_lawyer` (docs/auth-rbac.md).
         "reports:read",

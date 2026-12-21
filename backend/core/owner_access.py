@@ -17,7 +17,11 @@ OWNER_TYPE_PERMISSIONS: dict[str, tuple[str, str]] = {
     "work_order": ("moto:read", "moto:write"),
     "patient": ("laboratory:read", "laboratory:write"),
     "order": ("store:read", "store:write"),
+    "dental_record": ("dental_images:read", "dental_images:write"),
 }
+
+# Propietarios con datos de salud: nunca aparecen en la búsqueda global.
+CLINICAL_OWNER_TYPES: frozenset[str] = frozenset({"patient", "dental_record"})
 
 
 def check_owner_permission(user, owner_type: str, owner_id, *, write: bool) -> None:

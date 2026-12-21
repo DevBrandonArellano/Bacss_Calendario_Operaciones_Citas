@@ -24,6 +24,7 @@ urlpatterns = [
     path("api/modules/laboratory/", include("apps.modules.laboratory.urls")),
     path("api/modules/store/", include("apps.modules.store.urls")),
     path("api/modules/legal/", include("apps.modules.legal.urls")),
+    path("api/modules/dental/", include("apps.modules.dental.urls")),
     path("api/documents/", include("apps.documents.urls")),
     path("api/tasks/", include("apps.tasks.urls")),
     path("api/search/", include("apps.search.urls")),

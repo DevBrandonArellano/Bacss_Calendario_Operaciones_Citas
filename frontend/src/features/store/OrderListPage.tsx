@@ -117,7 +117,7 @@ export function OrderListPage() {
                           </Td>
                           <Td className="whitespace-nowrap text-muted">{new Date(order.ordered_at).toLocaleDateString("es-EC")}</Td>
                           <Td className="text-right">
-                            <Link to={`/tienda/pedidos/${order.id}`} className={buttonStyles({ variant: "ghost", size: "sm" })} aria-label={`Ver pedido de ${order.customer_name}`}>
+                            <Link to={`/tienda/pedidos/${order.id}`} className={buttonStyles({ variant: "ghost", size: "sm" })} aria-label={`Ver detalle del pedido de ${order.customer_name}`}>
                               Ver detalle
                             </Link>
                           </Td>

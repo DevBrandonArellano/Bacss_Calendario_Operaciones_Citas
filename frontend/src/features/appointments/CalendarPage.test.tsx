@@ -112,7 +112,7 @@ describe("CalendarPage (Agenda)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Agenda" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Nueva cita/ })).toBeInTheDocument();
     const block = await screen.findByRole("button", { name: /María Pérez/ });
-    expect(block).toHaveAccessibleName(/10:00 a 10:30.*Corte.*Ana Prof.*Pendiente/);
+    expect(block).toHaveAccessibleName(/10:00 María Pérez hasta 10:30, Corte, con Ana Prof, Pendiente/);
   });
 
   it("carga todas las páginas del rango, no solo los primeros 20 registros", async () => {

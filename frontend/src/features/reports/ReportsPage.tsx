@@ -10,7 +10,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { Table, Td, Th, Tr } from "@/components/ui/Table";
 import { useAuth } from "@/features/auth/useAuth";
 import { getGeneralReport, getModuleReport } from "@/features/reports/api";
-import { MODULE_LABELS, defaultReportRange, rangeError, statusBars, summarizeModuleReport } from "@/features/reports/reportRules";
+import { MODULE_LABELS, defaultReportRange, hasModuleReport, rangeError, statusBars, summarizeModuleReport } from "@/features/reports/reportRules";
 import { SimpleBarChart } from "@/features/reports/SimpleBarChart";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { cn } from "@/lib/cn";
@@ -78,6 +78,7 @@ export function ReportsPage() {
   const loader = useCallback(() => getGeneralReport(range.dateFrom, range.dateTo), [range]);
   const [state, reload] = useAsyncResource(loader);
   const [moduleCode, setModuleCode] = useState<string | null>(null);
+  const reportableModules = activeModules.filter(hasModuleReport);
 
   function apply(event: FormEvent) {
     event.preventDefault();
@@ -160,14 +161,14 @@ export function ReportsPage() {
         )}
       </ResourceView>
 
-      {modulesLoaded && activeModules.length > 0 && (
+      {modulesLoaded && reportableModules.length > 0 && (
         <section aria-labelledby="module-reports-heading" className="mt-8 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="module-reports-heading" className="m-0 text-lg font-semibold text-ink">
               Reportes por módulo
             </h2>
             <div role="group" aria-label="Módulo" className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
-              {activeModules.map((code) => (
+              {reportableModules.map((code) => (
                 <button
                   key={code}
                   type="button"

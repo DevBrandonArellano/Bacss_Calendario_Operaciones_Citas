@@ -51,7 +51,6 @@ export function MonthView({ date, appointments, now, onOpenDay }: AgendaViewProp
                   key={iso}
                   type="button"
                   onClick={() => onOpenDay(iso)}
-                  aria-label={label}
                   aria-current={isToday ? "date" : undefined}
                   className={cn(
                     "flex min-h-28 min-w-0 flex-col items-stretch gap-1 rounded-none border-0 border-b border-r border-line p-2 text-left shadow-none",
@@ -59,6 +58,8 @@ export function MonthView({ date, appointments, now, onOpenDay }: AgendaViewProp
                     inMonth ? LEVEL_BACKGROUND[loadLevel(items.length)] : "bg-subtle"
                   )}
                 >
+                  {/* WCAG 2.5.3: el número y el conteo visibles quedan dentro del nombre; la fecha larga va para lectores. */}
+                  <span className="sr-only">{label}: </span>
                   <span className="flex items-center justify-between">
                     <span
                       className={cn(

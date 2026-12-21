@@ -8,10 +8,11 @@ clínico sensible, fuera del alcance pedido para la búsqueda global).
 
 from __future__ import annotations
 
-from django.db.models import Q
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from core.search import match_all_terms
 
 MIN_QUERY_LENGTH = 2
 MAX_RESULTS_PER_TYPE = 10
@@ -44,15 +45,10 @@ class GlobalSearchView(APIView):
         return Response({"results": results})
 
     def _search_customers(self, query: str) -> list[dict]:
+        from apps.customers.filters import search_customers
         from apps.customers.models import Customer
 
-        matches = Customer.objects.filter(
-            Q(first_name__icontains=query)
-            | Q(last_name__icontains=query)
-            | Q(document_number__icontains=query)
-            | Q(phone__icontains=query)
-            | Q(email__icontains=query)
-        )[:MAX_RESULTS_PER_TYPE]
+        matches = search_customers(Customer.objects.all(), query)[:MAX_RESULTS_PER_TYPE]
         return [
             {"type": "customer", "id": str(c.id), "label": c.full_name, "detail": c.document_number}
             for c in matches
@@ -61,10 +57,10 @@ class GlobalSearchView(APIView):
     def _search_appointments(self, query: str) -> list[dict]:
         from apps.appointments.models import Appointment
 
-        matches = Appointment.objects.select_related("customer").filter(
-            Q(notes__icontains=query)
-            | Q(customer__first_name__icontains=query)
-            | Q(customer__last_name__icontains=query)
+        matches = match_all_terms(
+            Appointment.objects.select_related("customer"),
+            query,
+            ("notes", "customer__first_name", "customer__last_name"),
         )[:MAX_RESULTS_PER_TYPE]
         return [
             {
@@ -81,9 +77,9 @@ class GlobalSearchView(APIView):
     def _search_motorcycles(self, query: str) -> list[dict]:
         from apps.modules.moto.models import Motorcycle
 
-        matches = Motorcycle.objects.filter(
-            Q(plate__icontains=query) | Q(brand__icontains=query) | Q(model__icontains=query)
-        )[:MAX_RESULTS_PER_TYPE]
+        matches = match_all_terms(Motorcycle.objects.all(), query, ("plate", "brand", "model"))[
+            :MAX_RESULTS_PER_TYPE
+        ]
         return [
             {"type": "motorcycle", "id": str(m.id), "label": f"{m.plate} · {m.brand} {m.model}", "detail": ""}
             for m in matches
@@ -93,9 +89,7 @@ class GlobalSearchView(APIView):
         from apps.modules.legal.models import LegalCase
         from apps.modules.legal.views import can_read_all_cases
 
-        qs = LegalCase.objects.filter(
-            Q(case_number__icontains=query) | Q(case_type__icontains=query) | Q(description__icontains=query)
-        )
+        qs = match_all_terms(LegalCase.objects.all(), query, ("case_number", "case_type", "description"))
         if not can_read_all_cases(user):
             employee = getattr(user, "employee_profile", None)
             qs = qs.filter(responsible_lawyer=employee) if employee else qs.none()
@@ -113,8 +107,8 @@ class GlobalSearchView(APIView):
     def _search_orders(self, query: str) -> list[dict]:
         from apps.modules.store.models import Order
 
-        matches = Order.objects.select_related("customer").filter(
-            Q(customer__first_name__icontains=query) | Q(customer__last_name__icontains=query)
+        matches = match_all_terms(
+            Order.objects.select_related("customer"), query, ("customer__first_name", "customer__last_name")
         )[:MAX_RESULTS_PER_TYPE]
         return [
             {
@@ -128,12 +122,12 @@ class GlobalSearchView(APIView):
 
     def _search_documents(self, query: str, user, organization) -> list[dict]:
         from apps.documents.models import Document
-        from core.owner_access import OWNER_TYPE_PERMISSIONS
+        from core.owner_access import CLINICAL_OWNER_TYPES, OWNER_TYPE_PERMISSIONS
 
         readable_owner_types = [
             owner_type
             for owner_type, (read_code, _write_code) in OWNER_TYPE_PERMISSIONS.items()
-            if owner_type != "patient" and user.has_permission(read_code)
+            if owner_type not in CLINICAL_OWNER_TYPES and user.has_permission(read_code)
         ]
         module_by_owner_type = {"case": "legal", "work_order": "moto", "order": "store"}
         readable_owner_types = [

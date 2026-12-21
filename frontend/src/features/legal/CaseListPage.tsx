@@ -115,7 +115,7 @@ export function CaseListPage() {
                             <StatusBadge label={LEGAL_CASE_STATUS_LABELS[legalCase.status]} tone={CASE_STATUS_TONE[legalCase.status]} />
                           </Td>
                           <Td className="text-right">
-                            <Link to={`/legal/casos/${legalCase.id}`} className={buttonStyles({ variant: "ghost", size: "sm" })} aria-label={`Ver caso ${legalCase.case_number}`}>
+                            <Link to={`/legal/casos/${legalCase.id}`} className={buttonStyles({ variant: "ghost", size: "sm" })} aria-label={`Ver detalle del caso ${legalCase.case_number}`}>
                               Ver detalle
                             </Link>
                           </Td>

@@ -82,6 +82,14 @@ describe("ReportsPage", () => {
     expect(screen.getByRole("button", { name: "Taller de motos" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("no lista módulos sin reporte propio, como Odontología en el MVP", async () => {
+    renderWithApp(<ReportsPage />, { activeModules: ["moto", "dental"] });
+    await screen.findByText("Citas totales");
+
+    expect(screen.getByRole("button", { name: "Taller de motos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /dental|Odontología/ })).not.toBeInTheDocument();
+  });
+
   it("sin módulos activos no muestra la sección de módulos", async () => {
     renderWithApp(<ReportsPage />);
     await screen.findByText("Citas totales");

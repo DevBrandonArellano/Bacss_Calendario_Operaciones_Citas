@@ -12,6 +12,7 @@ class DocumentOwnerType(models.TextChoices):
     WORK_ORDER = "work_order", "Orden de trabajo"
     PATIENT = "patient", "Paciente"
     ORDER = "order", "Pedido"
+    DENTAL_RECORD = "dental_record", "Expediente odontológico"
 
 
 class DocumentStatus(models.TextChoices):

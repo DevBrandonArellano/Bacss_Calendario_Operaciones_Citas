@@ -8,6 +8,7 @@ import {
   CreditCard,
   FlaskConical,
   HeartPulse,
+  Smile,
   LayoutDashboard,
   type LucideIcon,
   Package,
@@ -75,6 +76,14 @@ export const MODULE_SECTIONS: { code: string; section: NavSection }[] = [
         { to: "/laboratorio/pacientes", label: "Pacientes", icon: HeartPulse },
         { to: "/laboratorio/pedidos", label: "Pedidos de laboratorio", icon: FlaskConical },
       ],
+    },
+  },
+  {
+    code: "dental",
+    section: {
+      title: "Odontología",
+      // La historia clínica es solo del personal clínico: recepción y administración no ven la sección.
+      items: [{ to: "/odontologia/pacientes", label: "Pacientes", icon: Smile, permission: "dental_records:read" }],
     },
   },
   {

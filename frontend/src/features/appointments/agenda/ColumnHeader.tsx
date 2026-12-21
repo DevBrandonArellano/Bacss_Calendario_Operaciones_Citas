@@ -13,7 +13,7 @@ const WEEKDAY_SHORT = new Intl.DateTimeFormat("es-EC", { weekday: "short" });
 
 export function DayHeader({ date, isToday, count, onOpen }: DayHeaderProps) {
   const weekday = WEEKDAY_SHORT.format(date).replace(".", "");
-  const fullLabel = `${date.toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" })}, ${pluralize(count, "cita", "citas")}`;
+  const longDate = date.toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" });
   const content = (
     <>
       <span className="text-xs font-medium uppercase tracking-wide text-muted">{weekday}</span>
@@ -26,6 +26,8 @@ export function DayHeader({ date, isToday, count, onOpen }: DayHeaderProps) {
         {date.getDate()}
       </span>
       <span className="text-xs text-muted">{count > 0 ? pluralize(count, "cita", "citas") : "Libre"}</span>
+      {/* WCAG 2.5.3: el nombre accesible conserva el texto visible («lun 21 1 cita») y suma la fecha completa. */}
+      {onOpen && <span className="sr-only">, abrir el día {longDate}</span>}
     </>
   );
 
@@ -34,7 +36,6 @@ export function DayHeader({ date, isToday, count, onOpen }: DayHeaderProps) {
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Abrir ${fullLabel}`}
       aria-current={isToday ? "date" : undefined}
       className={cn(className, "min-h-0 rounded-none border-0 bg-transparent shadow-none hover:bg-subtle")}
     >

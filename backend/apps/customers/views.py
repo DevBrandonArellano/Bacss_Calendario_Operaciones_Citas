@@ -1,4 +1,3 @@
-from django.db.models import Q
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter
@@ -6,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
 from apps.audit.mixins import AuditedModelMixin
-from apps.customers.filters import CustomerFilter
+from apps.customers.filters import CustomerFilter, search_customers
 from apps.customers.models import Customer
 from apps.customers.serializers import CustomerHistorySerializer, CustomerSerializer
 from core.permissions import HasPermission
@@ -32,15 +31,7 @@ class CustomerViewSet(AuditedModelMixin, ModelViewSet):
     def search(self, request):
         """Búsqueda rápida por nombre, documento, teléfono o email (?q=)."""
         query = request.query_params.get("q", "").strip()
-        queryset = self.filter_queryset(self.get_queryset())
-        if query:
-            queryset = queryset.filter(
-                Q(first_name__icontains=query)
-                | Q(last_name__icontains=query)
-                | Q(document_number__icontains=query)
-                | Q(phone__icontains=query)
-                | Q(email__icontains=query)
-            )
+        queryset = search_customers(self.filter_queryset(self.get_queryset()), query)
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page if page is not None else queryset, many=True)
         if page is not None:

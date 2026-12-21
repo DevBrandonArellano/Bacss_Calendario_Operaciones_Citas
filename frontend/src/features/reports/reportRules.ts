@@ -12,6 +12,7 @@ export const MODULE_LABELS: Record<string, string> = {
   laboratory: "Laboratorio clínico",
   store: "Tienda / lanzamientos",
   legal: "Legal",
+  dental: "Odontología",
 };
 
 /** Últimos 30 días en fecha LOCAL (`toISOString` usaba UTC y adelantaba un día por la noche). */
@@ -45,6 +46,11 @@ const MODULE_SHAPES: Record<string, ModuleShape> = {
   store: { key: "orders", entityLabel: "Pedidos", labels: ORDER_STATUS_LABELS },
   legal: { key: "cases", entityLabel: "Casos", labels: LEGAL_CASE_STATUS_LABELS },
 };
+
+/** Módulos con reporte propio en el backend; los demás (p. ej. Odontología en el MVP) no se listan. */
+export function hasModuleReport(code: string): boolean {
+  return code in MODULE_SHAPES;
+}
 
 export interface ModuleReportSummary {
   entityLabel: string;
