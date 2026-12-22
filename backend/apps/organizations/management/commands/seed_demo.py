@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.appointments.services import CreateAppointmentRequest, CreateAppointmentUseCase
 from apps.branches.models import Branch
 from apps.customers.models import Customer
+from apps.modules.dental.services import OpenDentalRecordRequest, OpenDentalRecordUseCase
 from apps.modules.laboratory.models import Patient
 from apps.modules.laboratory.services import (
     CollectSampleRequest,
@@ -349,6 +350,54 @@ _LEGALXYZ_CUSTOMERS = [
     {"first_name": "Iván", "last_name": "Moreno", "document_number": "0990919293", "phone": "0999990011"},
 ]
 
+_DENTAL_CUSTOMERS = [
+    {"first_name": "Lucía", "last_name": "Mora", "document_number": "1710203040", "phone": "0991112233"},
+    {"first_name": "Mateo", "last_name": "Cevallos", "document_number": "1720304050", "phone": "0992223344"},
+    {"first_name": "Sofía", "last_name": "Andrade", "document_number": "1730405060", "phone": "0993334455"},
+]
+_DENTAL_SERVICES = [
+    {
+        "name": "Consulta odontológica",
+        "category": "Odontología",
+        "duration_minutes": 30,
+        "price": Decimal("25.00"),
+    },
+    {"name": "Profilaxis", "category": "Odontología", "duration_minutes": 45, "price": Decimal("35.00")},
+    {
+        "name": "Restauración con resina",
+        "category": "Odontología",
+        "duration_minutes": 60,
+        "price": Decimal("50.00"),
+    },
+]
+# Perfiles clínicos ficticios para los dos primeros pacientes (el tercero aún no tiene expediente).
+_DENTAL_PROFILES = [
+    {"sex": "female", "allergies": "Penicilina", "current_medication": "Ninguna"},
+    {"sex": "male", "allergies": "", "personal_history": "Asma leve, controlada"},
+]
+
+
+def _seed_dental(*, organization, branch, dentist_user, customers) -> None:
+    use_case = OpenDentalRecordUseCase(organization=organization, actor_user=dentist_user)
+    for customer, profile in zip(customers, _DENTAL_PROFILES, strict=False):
+        use_case.execute(
+            OpenDentalRecordRequest(customer_id=str(customer.id), branch_id=str(branch.id), profile=profile)
+        )
+
+
+def _ensure_user(*, organization, email: str, first_name: str, last_name: str, role_code: str) -> None:
+    """Crea el usuario demo si falta (idempotente) con su rol de sistema."""
+    if User.objects.filter(email=email).exists():
+        return
+    user = User.objects.create_user(
+        organization=organization,
+        email=email,
+        password="Demo1234!",
+        first_name=first_name,
+        last_name=last_name,
+    )
+    user.roles.add(Role.objects.get(code=role_code, is_system_role=True))
+
 
 class Command(BaseCommand):
     """Seed de demo (esqueleto, se amplía en cada fase siguiente).
@@ -433,6 +482,15 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("Organización 'Laboratorio ABC' creada."))
         else:
             self.stdout.write("Organización 'Laboratorio ABC' ya existía, se omite.")
+        # Fuera del `if created` para que también llegue a bases ya sembradas: quien valida
+        # resultados clínicos es una profesional, no el administrador (separación de funciones).
+        _ensure_user(
+            organization=labx,
+            email="bioquimica@laboratorioabc.demo",
+            first_name="Andrea",
+            last_name="Bioquímica",
+            role_code="professional",
+        )
 
         urbanstore, created = Organization.objects.get_or_create(
             name="UrbanStore", defaults={"default_currency": "USD"}
@@ -480,5 +538,61 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("Organización 'Estudio Jurídico XYZ' creada."))
         else:
             self.stdout.write("Organización 'Estudio Jurídico XYZ' ya existía, se omite.")
+
+        sonrisa, created = Organization.objects.get_or_create(
+            name="Consultorio Dental Sonrisa", defaults={"default_currency": "USD"}
+        )
+        if created:
+            ModuleActivation.objects.create(organization=sonrisa, module_code=ModuleCode.DENTAL)
+            branch = Branch.all_objects.create(organization=sonrisa, name="Consultorio Centro")
+            admin = User.objects.create_user(
+                organization=sonrisa,
+                email="admin@sonrisa.demo",
+                password="Demo1234!",
+                first_name="Admin",
+                last_name="Sonrisa",
+            )
+            admin.roles.add(admin_role)
+            # Clínico y administrativo separados: la recepción agenda pero no ve la historia clínica.
+            dentist = User.objects.create_user(
+                organization=sonrisa,
+                email="odontologa@sonrisa.demo",
+                password="Demo1234!",
+                first_name="Carla",
+                last_name="Vásconez",
+            )
+            dentist.roles.add(Role.objects.get(code="professional", is_system_role=True))
+            reception = User.objects.create_user(
+                organization=sonrisa,
+                email="recepcion@sonrisa.demo",
+                password="Demo1234!",
+                first_name="Recepción",
+                last_name="Sonrisa",
+            )
+            reception.roles.add(Role.objects.get(code="reception", is_system_role=True))
+            customers = [
+                Customer.all_objects.create(organization=sonrisa, **data) for data in _DENTAL_CUSTOMERS
+            ]
+            services = [Service.all_objects.create(organization=sonrisa, **data) for data in _DENTAL_SERVICES]
+            employee = Employee.all_objects.create(
+                organization=sonrisa,
+                branch=branch,
+                user=dentist,
+                first_name="Carla",
+                last_name="Vásconez",
+                specialty="Odontología general",
+            )
+            employee.services.set(services)
+            _seed_schedules_and_appointments(
+                organization=sonrisa,
+                branch=branch,
+                employees=[employee],
+                services=services,
+                customers=customers,
+            )
+            _seed_dental(organization=sonrisa, branch=branch, dentist_user=dentist, customers=customers)
+            self.stdout.write(self.style.SUCCESS("Organización 'Consultorio Dental Sonrisa' creada."))
+        else:
+            self.stdout.write("Organización 'Consultorio Dental Sonrisa' ya existía, se omite.")
 
         self.stdout.write(self.style.SUCCESS("Seed demo completado."))

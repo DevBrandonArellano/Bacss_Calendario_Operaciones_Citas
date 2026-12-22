@@ -497,6 +497,45 @@ erDiagram
     }
 ```
 
+## Perfil clínico compartido (`clinical`, core) y módulo Odontología (`dental`) `[tenant]` — Fase 17.1
+
+```mermaid
+erDiagram
+    CUSTOMER ||--o| CLINICAL_PROFILE : "tiene (dato de salud)"
+    CLINICAL_PROFILE ||--o| DENTAL_RECORD : "abre"
+    BRANCH |o--o{ DENTAL_RECORD : "sede donde se abrió (informativo)"
+    USER |o--o{ DENTAL_RECORD : "abierto por"
+
+    CLINICAL_PROFILE {
+        uuid id PK
+        uuid organization_id FK
+        uuid customer_id FK "único"
+        string clinical_record_number "HC, 000001 secuencial, único por empresa"
+        string sex "female|male|other"
+        string emergency_contact_name_phone_relationship
+        string legal_representative_name_document_relationship
+        text allergies
+        text current_medication
+        text personal_history
+        text family_history
+    }
+
+    DENTAL_RECORD {
+        uuid id PK
+        uuid organization_id FK
+        uuid clinical_profile_id FK "único"
+        datetime opened_at
+        uuid opened_by FK
+        uuid opened_branch_id FK "nullable"
+        datetime last_visit_at
+        string archive_status "active|passive"
+    }
+```
+
+- El expediente es **de la empresa**, no de la sede: `opened_branch` es solo informativo, para que en la Fase 16 (varias sedes) un paciente atendido en dos sedes conserve una sola historia.
+- `Document.owner_type` admite `dental_record`; sus permisos son `dental_images:*`.
+- Los datos clínicos nunca se escriben en `AuditLog` (solo los nombres de los campos).
+
 ## Tabla genérica de tareas transversales (Fase 11B)
 
 `TASK` (distinta de `CASE_TASK`, reutilizable por cualquier módulo): `organization_id`, `owner_type` (`customer|appointment|case|work_order|order`), `owner_id`, `title`, `description`, `assigned_to_user_id`, `due_date`, `priority`, `status`.

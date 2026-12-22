@@ -18,7 +18,7 @@ La certificación ISO 27001 es organizacional; este documento mapea qué control
 | A.8.28 Codificación segura | Sí | Estándares de `CLAUDE.md` (sin SQL crudo, sin `except: pass`, taxonomía de excepciones) | Transversal |
 | A.8.13 Respaldo de información | Sí | Backups cifrados con restauración probada (`docs/backup-strategy.md`) | Fase 14 |
 | A.5.24-A.5.30 Gestión de incidentes | Parcial | Logging estructurado + auditoría como base para detección; plan formal de respuesta a incidentes queda fuera del alcance de software (proceso organizacional) | Fase 14 (hooks técnicos) |
-| A.5.34 Privacidad y protección de PII | Sí | Aislamiento estricto por tenant (ADR-001); control de acceso a datos clínicos con permiso granular separado del acceso al pipeline general (`lab_results:read/write`, Fase 9 — corrigió una exposición real encontrada en esa fase); auditoría de lectura sobre `LabResult` (Fase 9) y de descargas de `Document` (Fase 11B) | Fase 2+, controles granulares desde Fase 9 |
+| A.5.34 Privacidad y protección de PII | Sí | Aislamiento estricto por tenant (ADR-001); control de acceso a datos clínicos con permiso granular separado del acceso al pipeline general (`lab_results:read/write`, Fase 9 — corrigió una exposición real encontrada en esa fase); auditoría de lectura sobre `LabResult` (Fase 9), de descargas de `Document` (Fase 11B) y de cada apertura del expediente odontológico (Fase 17.1); permisos `dental_records:*` y `dental_images:*` solo para el rol profesional | Fase 2+, controles granulares desde Fase 9 |
 | A.5.36 Cumplimiento de políticas de seguridad | Parcial | Este documento y `docs/security-review.md` (Fase 13) sirven de evidencia técnica; la política formal es responsabilidad organizacional | Fase 13 |
 
 **Convención de estado:** "Diseñado" = decisión tomada y documentada en Fase 1; "Fase N" = se implementa en esa fase; "Parcial" = el software provee la base técnica pero el control completo requiere proceso organizacional adicional.
@@ -49,6 +49,61 @@ Arrastres por compatibilidad con Django 5.2: DRF 3.16.1, psycopg 3.2, celery 5.5
 **Deuda abierta de esta revisión:** la suite `pytest` completa no se ejecutó contra PostgreSQL real (Docker no disponible en el equipo de desarrollo en esa fecha). El salto Django 5.0 → 5.2 está validado solo estáticamente y debe re-verificarse con `pytest` completo — con atención al test de concurrencia, que depende de `ExclusionConstraint` + `btree_gist`.
 
 **Automatización pendiente (Fase 13):** correr ambos audits en CI y fallar el build ante vulnerabilidades de severidad alta o crítica, para que esta revisión deje de ser manual.
+
+### 2026-12-21 — revisión al cerrar Odontología MVP-A (cerrada)
+
+`pip-audit` no se volvió a correr en esta revisión. `npm audit` reporta **20 hallazgos: 2 críticos, 7 altos y 11 moderados**. Todos tienen actualización disponible, pero **todavía no se aplicó**.
+
+| Componente | Severidad | ¿Llega al navegador del usuario? |
+|---|---|---|
+| `axios` | Alta | **Sí** |
+| `follow-redirects` (vía axios) | Alta | **Sí** |
+| `react-router` / `react-router-dom` | Alta / moderada | **Sí**. Ya se había actualizado el 2026-08-17 a 7.18.2; hay avisos nuevos |
+| `vite` | Crítica | No, solo el servidor de desarrollo |
+| `cross-spawn` | Crítica | No, herramientas de desarrollo |
+| `ws`, `js-yaml`, `source-map-js`, `brace-expansion` | Alta | No, herramientas de desarrollo y build |
+| `vitest`, `@vitest/coverage-v8`, `@typescript-eslint/*`, `minimatch` | Moderada | No |
+
+**Cierre de las dependencias de producción (2026-12-21).** Las tres se actualizaron dentro de su versión mayor, sin cambios de código:
+
+| Componente | De → a | Avisos cerrados |
+|---|---|---|
+| `axios` | 1.19.0 → 1.22.0 | 12 altos: prototype pollution, inyección de cabeceras, ReDoS, SSRF por redirecciones y bypass de proxy |
+| `follow-redirects` (vía axios) | 1.16.0 → 1.16.3 | 3 altos: credenciales que seguían una redirección a otro origen |
+| `react-router` / `react-router-dom` | 7.18.2 → 7.18.8 | 6 altos: open redirect, XSS, ReDoS, bypass de CSRF y prototype pollution |
+
+**Verificación:**
+- `npm audit --omit=dev` reporta **0 vulnerabilidades**.
+- Vitest 508/508; `tsc -b`, `tsc -p e2e`, eslint y build sin errores.
+- Suite E2E de Playwright: 171/171 contra el backend real.
+
+**Cierre de las dependencias de desarrollo y build (2026-12-21, mismo día).** Al revisarlo de cerca, ninguna requería un salto de versión mayor:
+
+| Componente | De → a | Avisos cerrados |
+|---|---|---|
+| `vite` | 8.2.1 → 8.4.5 | **Crítico:** ejecución remota de código si el servidor de desarrollo queda expuesto a la red. También archivos fuera de `server.fs.allow` y `launch-editor` en Windows. |
+| `cross-spawn` (vía eslint) | 7.0.6 → 7.1.2 | **Crítico:** inyección de comandos en Windows al lanzar archivos por lotes. |
+| `vitest` / `@vitest/coverage-v8` | 4.1.10 → 4.1.12 | Lectura de archivos fuera del proyecto vía `@vitest/mocker`. |
+| `ws`, `js-yaml`, `source-map-js`, `brace-expansion`, `minimatch`, `@typescript-eslint/*` | parches con `npm audit fix` | 4 altos y moderados transitivos. |
+
+**Verificación:**
+- `npm audit` reporta **0 vulnerabilidades en total**, de producción y de desarrollo.
+- Vitest 508/508 con cobertura.
+- `tsc -b`, `tsc -p e2e`, eslint, build y prerender sin errores.
+- E2E de Playwright: 171/171 sobre el nuevo servidor de desarrollo.
+
+**Pendiente:** correr `npm audit` y `pip-audit` en el CI para que esta revisión deje de ser manual (Fase 13). `pip-audit` no se volvió a correr en esta revisión.
+
+## Cambios que afectan a controles (2026-12-21, Odontología MVP-A)
+
+| Control | Cambio | Evidencia |
+|---|---|---|
+| A.5.15 / A.8.3 Control de acceso | Historia clínica solo para el rol profesional; recepción y administración reciben `403`, y el menú no les muestra la sección. Sin el módulo activo, la respuesta es `404`. | `apps/modules/dental/tests/test_api.py`; E2E `e2e/dental/acceso.spec.ts` |
+| A.8.3 Aislamiento por empresa | Expediente y perfil clínico heredan de `TenantAwareModel`; el número de HC es único por empresa. | pruebas de aislamiento del módulo |
+| A.8.15 Registro / no repudio | Cada apertura del expediente y cada cambio del perfil quedan en `AuditLog`, **sin copiar datos clínicos**. | `test_api.py`; E2E `ficha.spec.ts` |
+| A.5.34 Privacidad | El listado de pacientes solo expone datos administrativos. | E2E `expediente.spec.ts` |
+| A.8.29 Pruebas de seguridad | La suite E2E comprueba el mínimo privilegio por rol en todo el programa: recepción sin reportes financieros ni auditoría, y el administrador de laboratorio sin validar resultados. | `frontend/e2e/` |
+| A.8.31 Separación de entornos | Con `runserver`, desarrollo deja de usar conexiones persistentes, que agotaban PostgreSQL; producción no cambia. | `tests/test_settings_dev.py` |
 
 ## Cambios que afectan a controles (2026-10-24, rediseño de Dashboard y Agenda)
 

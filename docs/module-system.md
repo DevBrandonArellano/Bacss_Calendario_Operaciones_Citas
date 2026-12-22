@@ -7,8 +7,8 @@ Una misma base de código sirve a empresas de rubros distintos (taller, laborato
 ## Modelo de activación
 
 - Tabla `ModuleActivation` (`organization_id`, `module_code`, `is_active`, `config` JSONB, `activated_at`, `deactivated_at`). Único `(organization_id, module_code)`.
-- `module_code` es un identificador estable (`moto`, `laboratory`, `store`, `legal`); nuevos módulos futuros solo agregan una fila de catálogo, no requieren cambiar el modelo.
-- `config` permite parametrizar el módulo por empresa sin nuevas migraciones (p. ej. plantilla de numeración de expediente legal, unidades de medida del laboratorio).
+- `module_code` es un identificador estable (`moto`, `laboratory`, `store`, `legal`, `dental`). **Estado real:** es un `TextChoices` (`ModuleCode`), así que un módulo nuevo agrega una opción y genera una migración de `organizations` que solo cambia las opciones (sin tocar datos).
+- `config` está pensado para parametrizar el módulo por empresa sin migraciones. **Estado real (2026-12-21):** ningún módulo lo lee todavía.
 
 ## Efecto sobre el backend
 
@@ -36,4 +36,14 @@ Una misma base de código sirve a empresas de rubros distintos (taller, laborato
 
 ## Extensibilidad futura
 
-Agregar un módulo nuevo (quinto rubro) implica: nueva app en `apps/modules/`, entrada en el registro de módulos, migraciones propias, y opcionalmente nuevos scopes públicos — sin tocar el core ni los módulos existentes (Open/Closed Principle a nivel de plataforma).
+Agregar un módulo nuevo implica: nueva app en `apps/modules/`, entrada en el registro de módulos, migraciones propias y opcionalmente nuevos scopes públicos. **No es cero cambios en el core.** Odontología (Fase 17.1, el quinto rubro) necesitó estos cambios aditivos:
+
+- una opción en `ModuleCode` y, si adjunta documentos, en `DocumentOwnerType`, cada una con su migración de solo opciones;
+- su permiso en `OWNER_TYPE_PERMISSIONS`;
+- sus permisos en `permissions_catalog.py`;
+- `INSTALLED_APPS` y `config/urls.py`;
+- en frontend, `navigation.ts`, `App.tsx` y `ownerPermissions.ts`.
+
+Ningún módulo existente se modificó, y `test_architecture.py` del módulo dental verifica que no importa otros módulos.
+
+**Datos compartidos entre módulos clínicos:** el perfil clínico (`apps/clinical/ClinicalProfile`) vive en el core, uno por `Customer`, para que futuros módulos de salud lo reutilicen sin depender de Odontología.

@@ -33,11 +33,28 @@ La app queda en `http://localhost:5173`.
 ## Tests y calidad
 
 ```bash
-npm run test        # vitest, corre una vez
-npm run test:watch  # modo watch
-npm run lint         # eslint
-npx tsc -b           # type-check
+npm run test           # vitest, corre una vez
+npm run test:watch     # modo watch
+npm run test:coverage  # cobertura (informe en coverage/)
+npm run lint           # eslint
+npx tsc -b             # type-check
+npx tsc -p e2e         # type-check de las pruebas E2E
 ```
+
+### Pruebas de extremo a extremo (Playwright)
+
+Corren en Chromium contra el backend real. Antes de correrlas: `docker compose up -d` y `docker compose exec backend python manage.py seed_demo`.
+
+```bash
+npm run test:e2e                        # toda la suite (~6 min)
+npx playwright test e2e/modulos         # solo una carpeta
+npx playwright test --project=movil     # solo celular (Pixel 7)
+npm run test:e2e:report                 # informe HTML
+```
+
+- **Carpetas:** `e2e/core/`, `e2e/modulos/`, `e2e/dental/` y `e2e/transversal/` (accesibilidad con axe y celular).
+- **Preparación:** `global.setup.ts` emite un token por rol dentro del contenedor del backend, para no chocar con el límite de inicios de sesión, y crea los datos de la corrida. Los tokens quedan en `e2e/.auth/`, que está ignorada por git.
+- **Ayudantes compartidos:** usuarios, selección de cliente, fechas hábiles y diálogos de confirmación están en `e2e/support.ts`.
 
 ## Estructura
 

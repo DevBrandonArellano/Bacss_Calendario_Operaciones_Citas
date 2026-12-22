@@ -36,6 +36,16 @@ class TestGlobalSearch:
         types = {item["type"] for item in response.data["results"]}
         assert "customer" in types
 
+    def test_encuentra_clientes_por_nombre_y_apellido_juntos(self, auth_client, organization):
+        # Regresión (E2E, 2026-12-21): «Valentina Ruiz» no encontraba nada en la búsqueda global.
+        Customer.all_objects.create(organization=organization, first_name="Valentina", last_name="Ruiz")
+        Customer.all_objects.create(organization=organization, first_name="Valentina", last_name="Mora")
+
+        response = auth_client.get(reverse("global-search"), {"q": "Valentina Ruiz"})
+
+        labels = [item["label"] for item in response.data["results"] if item["type"] == "customer"]
+        assert labels == ["Valentina Ruiz"]
+
     def test_no_incluye_resultados_de_un_modulo_inactivo(self, auth_client, organization):
         # 'moto' no está activo para esta organización: no debe buscar Motorcycle.
         Motorcycle.all_objects.create(

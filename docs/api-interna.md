@@ -18,7 +18,7 @@ Consumida exclusivamente por el frontend propio (React SPA) y, a futuro, apps m�
 | Organización | `GET/PATCH /api/organizations/me/`, `GET/PATCH /api/organizations/me/modules/` | Solo Admin de empresa o Superadmin de plataforma. |
 | Sucursales | `GET/POST /api/branches/`, `GET/PATCH/DELETE /api/branches/{id}/` | |
 | Usuarios/roles | `GET /api/users/me/` (perfil y permisos efectivos del usuario en sesión; la UI solo los usa para mostrar u ocultar acciones, cada endpoint autoriza por su cuenta), `GET/POST /api/users/`, `GET/PATCH/DELETE /api/users/{id}/`, `GET /api/roles/`, `POST /api/users/{id}/roles/` | |
-| Clientes | `GET/POST /api/customers/`, `GET/PATCH/DELETE /api/customers/{id}/`, `GET /api/customers/search/?q=`, `GET /api/customers/{id}/history/` | Búsqueda por nombre, documento, teléfono, email. |
+| Clientes | `GET/POST /api/customers/`, `GET/PATCH/DELETE /api/customers/{id}/`, `GET /api/customers/search/?q=`, `GET /api/customers/{id}/history/` | Búsqueda por nombre, documento, teléfono, email. Con varias palabras, cada una debe coincidir en algún campo («Ana Pérez» encuentra a Ana Pérez). |
 | Servicios | `GET/POST /api/services/`, `GET/PATCH/DELETE /api/services/{id}/` | |
 | Empleados | `GET/POST /api/employees/`, `GET/PATCH/DELETE /api/employees/{id}/`, `POST /api/employees/{id}/services/` | |
 | Horarios/disponibilidad | `GET/POST /api/schedules/`, `GET/POST /api/availability-blocks/`, `GET /api/availability/?service_id=&employee_id=&branch_id=&date=` | El último endpoint expone el motor de disponibilidad (`docs/availability-engine.md`), solo lectura. |
@@ -27,7 +27,7 @@ Consumida exclusivamente por el frontend propio (React SPA) y, a futuro, apps m�
 | Notificaciones | `GET /api/notifications/` (`?unread=true` solo las no leídas), `POST /api/notifications/{id}/read/` | Centro de notificaciones internas. |
 | Documentos | `GET/POST /api/documents/`, `GET /api/documents/{id}/download/`, `DELETE /api/documents/{id}/` | Descargas auditadas. |
 | Tareas | `GET/POST /api/tasks/`, `GET/PATCH/DELETE /api/tasks/{id}/` | |
-| Búsqueda global | `GET /api/search/?q=` | Filtrado por módulos activos y permisos del usuario. |
+| Búsqueda global | `GET /api/search/?q=` | Filtrado por módulos activos y permisos del usuario. Misma regla de varias palabras que Clientes (`core/search.match_all_terms`). |
 | Reportes | `GET /api/reports/dashboard/`, `GET /api/reports/charts/?metric=&group_by=`, `GET /api/reports/summary/`, `GET /api/reports/modules/{code}/` | Cuatro endpoints, no uno por métrica: `charts/` es paramétrico. Permisos `reports:read` y `reports:financial` (Fase 12). |
 | Auditoría | `GET /api/audit-logs/?date_from=&date_to=&user=&action=&entity_type=&entity_id=&request_id=`, `GET /api/audit-logs/filters/`, `GET /api/audit-logs/export/` | Solo lectura, permiso `audit:read`. `request_id` acepta el código de soporte corto (8 caracteres). `filters/` devuelve tipos, acciones y usuarios presentes en la propia empresa. `export/` devuelve un CSV (máx. 10.000 filas) y **queda auditado**. Detalle en `docs/logging.md`. |
 
@@ -39,6 +39,15 @@ Consumida exclusivamente por el frontend propio (React SPA) y, a futuro, apps m�
 | Laboratorio | `/api/modules/laboratory/` | `patients/`, `lab-orders/`, `lab-tests/`, `samples/`, `lab-results/`, `lab-tests/{id}/validate/` |
 | Tienda | `/api/modules/store/` | `products/`, `product-variants/`, `inventory/`, `launches/`, `orders/` |
 | Legal | `/api/modules/legal/` | `cases/`, `cases/{id}/events/`, `cases/{id}/hearings/`, `cases/{id}/tasks/` |
+| Odontología | `/api/modules/dental/` | `GET/POST records/`, `GET records/{id}/`, `PATCH records/{id}/profile/` |
+
+**Odontología, en detalle:**
+- **Permisos:** `dental_records:read` para leer y `dental_records:write` para abrir y editar. Solo el rol profesional los tiene; recepción y administración reciben `403`.
+- **Listado** (`?search=` por número de HC, nombre o cédula; `?ordering=`): devuelve solo datos administrativos, nunca datos clínicos.
+- **Detalle:** incluye el perfil clínico, y cada lectura queda en `AuditLog` sin copiar el contenido clínico.
+- **Abrir expediente** (`POST records/`): recibe `customer`, `branch` (opcional) y `profile`. Si el cliente ya tiene expediente, responde `409`.
+- **Editar el perfil** (`PATCH records/{id}/profile/`): parcial. La auditoría registra qué campos cambiaron, nunca su contenido.
+- **Documentos:** se adjuntan con `/api/documents/` y `owner_type=dental_record`.
 
 Si un módulo no está activo para la organización del usuario, las rutas bajo su prefijo devuelven `404` (no `403`, para no filtrar la existencia del módulo a quien no lo tiene).
 

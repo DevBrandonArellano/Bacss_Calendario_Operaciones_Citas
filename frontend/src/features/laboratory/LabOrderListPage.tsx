@@ -104,7 +104,7 @@ export function LabOrderListPage() {
                             <Link
                               to={`/laboratorio/pedidos/${order.id}`}
                               className={buttonStyles({ variant: "ghost", size: "sm" })}
-                              aria-label={`Ver pedido de ${order.patient_name}`}
+                              aria-label={`Ver detalle del pedido de ${order.patient_name}`}
                             >
                               Ver detalle
                             </Link>

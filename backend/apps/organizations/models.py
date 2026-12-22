@@ -12,6 +12,7 @@ class ModuleCode(models.TextChoices):
     LABORATORY = "laboratory", "Laboratorio clínico"
     STORE = "store", "Tienda / lanzamientos"
     LEGAL = "legal", "Legal"
+    DENTAL = "dental", "Odontología"
 
 
 class OrganizationStatus(models.TextChoices):

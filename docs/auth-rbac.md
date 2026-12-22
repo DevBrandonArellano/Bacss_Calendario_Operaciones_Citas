@@ -14,11 +14,11 @@
 |---|---|---|
 | **Superadministrador** | Plataforma (cross-tenant) | Gestiona organizaciones, activación de módulos a nivel comercial, soporte técnico. Acceso "sin filtro" de tenant, marcado explícitamente en código (ver ADR-001). No debería operar datos de negocio de una organización salvo soporte auditado. |
 | **Administrador de empresa** | Una organización | Gestiona sucursales, usuarios/roles de su empresa, servicios, empleados, configuración de módulos activados (dentro de lo permitido por su plan), reportes completos de su organización. |
-| **Recepción** | Una organización (y opcionalmente sucursal) | Gestiona clientes, agenda, citas, pagos, documentos operativos. No gestiona usuarios ni configuración de la empresa. |
+| **Recepción** | Una organización (el alcance por sucursal está planificado para la Fase 16, aún no existe en código) | Gestiona clientes, agenda, citas, pagos, documentos operativos. No gestiona usuarios ni configuración de la empresa. |
 | **Profesional/empleado** | Una organización, alcance sobre lo propio | Ve y gestiona su propia agenda y las citas asignadas a él; ve clientes que atiende; en módulos sensibles (laboratorio, legal) solo lo asignado a su caso/orden. |
 | **Cliente** | Alcance de sí mismo | Acceso limitado (portal de reserva online / futura app): ver y gestionar sus propias citas, ver su propio historial, documentos que le corresponden. Nunca ve datos de otros clientes. |
 
-Los roles son configurables a nivel de permisos granulares (`Permission`, formato `recurso:accion`), pero los 5 roles de arriba son el set base que trae el sistema (`is_system_role=True`); una organización puede crear roles adicionales combinando permisos existentes si el plan lo permite (documentado como extensión, no bloqueante para el MVP).
+Los roles son configurables a nivel de permisos granulares (`Permission`, formato `recurso:accion`), pero los 5 roles de arriba son el set base que trae el sistema (`is_system_role=True`); una organización podrá crear roles adicionales combinando permisos existentes. **Estado real (2026-12-21):** solo existe `GET /api/users/roles/`; no hay API para crear roles propios (planificado como Incremento 3 del módulo Odontología, ver `checklist.md`).
 
 ## Matriz de permisos (resumen, por recurso × acción)
 
@@ -35,6 +35,7 @@ Los roles son configurables a nivel de permisos granulares (`Permission`, format
 | Documentos | R (soporte, auditado) | CRUD | CRUD (según owner) | RU (asociados a lo suyo) | R (los que le pertenecen) |
 | Módulo laboratorio (`LabResult`) | R (soporte, auditado) | R | – (salvo permiso explícito) | RU (si es el profesional responsable) | R (los propios, si aplica) |
 | Módulo legal (`LegalCase`) | R (soporte, auditado) | R | – (salvo permiso explícito) | RU (casos asignados) | R (los propios, si aplica) |
+| Módulo odontología (`DentalRecord`, perfil clínico) | – | – | – | RU (`dental_records:*`, `dental_images:*`; todos los expedientes de la empresa en el MVP) | – |
 | Auditoría (`AuditLog`) | R | R (su empresa) | – | – | – |
 | Reportes | R (agregado plataforma) | R (su empresa) | R (limitado, operativo) | R (propios) | – |
 
@@ -46,6 +47,13 @@ Los roles son configurables a nivel de permisos granulares (`Permission`, format
 - Las reglas de "alcance sobre lo propio" (profesional ve solo sus citas, cliente ve solo lo suyo) se aplican como filtro adicional en el queryset del manager tenant-aware, no como un chequeo posterior a nivel de objeto individual únicamente — así una lista paginada nunca filtra datos ajenos por accidente.
 - Cambios de rol/permiso son acción sensible → quedan en `AuditLog` como `permission_change` (también los cambios de `is_active`).
 - **Auditoría (`audit:read`):** la pantalla `/auditoria` y su entrada de menú solo aparecen con este permiso (`NavItem.permission` + `visibleSections`). El backend lo exige igual en el listado, los filtros y la exportación. Hoy lo tiene el rol Administrador de empresa.
+
+## Odontología: separación clínico / administrativo (Fase 17.1, 2026-12-21)
+
+- `dental_records:read|write` (expediente y perfil clínico) y `dental_images:read|write` (documentos e imágenes del expediente) **solo** están en el rol Profesional. Recepción y Administrador de empresa no los tienen: agendan y cobran, pero no leen la historia clínica (LOPDP, dato de salud).
+- En el MVP el profesional ve todos los expedientes de su empresa. Restringirlo a «solo mis pacientes» (`read_all` frente a propio) queda para los roles personalizados (Incremento 3).
+- Abrir el detalle de un expediente queda en `AuditLog` como `read`; crear y editar el perfil se auditan con los **nombres** de los campos y el valor `(dato clínico, no se registra)`, nunca el texto clínico.
+- La búsqueda global excluye los documentos de tipos clínicos (`CLINICAL_OWNER_TYPES` en `core/owner_access.py`: `patient`, `dental_record`).
 
 ## Permisos efectivos en la interfaz (2026-10-24)
 

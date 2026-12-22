@@ -26,8 +26,17 @@ Modelo conceptual: **Empresa → Sucursal → Usuarios → Clientes → Servicio
 | 12B | API pública de integración (`/api/public/v1/`) | 🔜 Siguiente |
 | 13 | Endurecimiento de seguridad | ⏳ Pendiente |
 | 14 | Producción, observabilidad, suscripciones | ⏳ Pendiente |
+| 16 | Varias sedes en el core | ⏸️ Pospuesta (el diseño ya la contempla) |
+| 17.1 | Módulo Odontología MVP-A: perfil clínico y expediente | ✅ Código + tests |
+| 17.2 | Odontología MVP-B: atención, odontograma y diagnósticos | 🔜 Siguiente |
 
-**Estado de verificación (2026-12-17):** la suite del backend corre contra PostgreSQL y Redis reales (Docker): 410 pruebas, cobertura 91 %. Frontend: 480 pruebas, `tsc -b`, `eslint` y `npm run build` en verde. Por debajo del 90 % exigido quedan dos archivos de control de acceso: `core/owner_access.py` (57 %) y `core/permissions.py` (80 %). Ver [`docs/roadmap.md`](docs/roadmap.md).
+**Estado de verificación (2026-12-21):**
+- **Backend:** 463 pruebas contra PostgreSQL y Redis reales (Docker), cobertura 91 %.
+- **Frontend:** 508 pruebas (vitest); `tsc -b`, `eslint` y `npm run build` sin errores.
+- **Extremo a extremo:** 171 escenarios de Playwright sobre todo el programa, con 0 violaciones WCAG 2.1 AA en 44 pantallas en modo claro y oscuro. Dos corridas seguidas sin fallos.
+- **Por debajo del 90 % exigido** quedan dos archivos de control de acceso: `core/owner_access.py` (59 %) y `core/permissions.py` (80 %).
+
+Ver [`docs/roadmap.md`](docs/roadmap.md).
 
 **Transversal reciente:**
 - Todas las pantallas usan el sistema de diseño con paleta neutra ([`docs/design-system.md`](docs/design-system.md)).
@@ -35,7 +44,7 @@ Modelo conceptual: **Empresa → Sucursal → Usuarios → Clientes → Servicio
 - Catálogo estable de códigos de error con código de soporte para el usuario ([`docs/error-handling.md`](docs/error-handling.md)).
 - Pantalla **Auditoría** con filtros y exportación CSV, y auditoría de todo alta, cambio y baja de configuración e intentos de login fallidos ([`docs/logging.md`](docs/logging.md)).
 
-**Estado de dependencias:** `pip-audit` y `npm audit` sin hallazgos (revisión del 2026-08-17). La bitácora de vulnerabilidades cerradas está en [`docs/security-iso27001.md`](docs/security-iso27001.md).
+**Estado de dependencias (2026-12-21):** `npm audit` reporta 0 vulnerabilidades en el frontend, de producción y de desarrollo. `pip-audit` del backend se revisó por última vez el 2026-08-17. La bitácora está en [`docs/security-iso27001.md`](docs/security-iso27001.md).
 
 ## Stack
 
@@ -76,6 +85,7 @@ El core es común; los módulos por rubro viven aislados en `backend/apps/module
 | `laboratory` — Laboratorio clínico | `/api/modules/laboratory/` | Pacientes, pedidos, muestras, pruebas (pipeline de 7 etapas), resultados con permiso granular y lectura auditada |
 | `store` — Tienda / lanzamientos | `/api/modules/store/` | Productos, variantes, inventario, lanzamientos, pedidos con control de stock |
 | `legal` — Despacho de abogados | `/api/modules/legal/` | Casos, cronología, audiencias, tareas; alcance "solo mis casos" a nivel de queryset |
+| `dental` — Consultorio odontológico | `/api/modules/dental/` | Expediente con perfil clínico compartido (`apps/clinical`) y número de historia clínica por empresa; solo el personal clínico lo lee, y cada lectura queda auditada |
 
 ### Dos superficies de API separadas
 
@@ -164,6 +174,14 @@ App en `http://localhost:5173`. Build de producción con pre-render de las pági
 | Laboratorio ABC | `laboratory` | `admin@laboratorioabc.demo` | `Demo1234!` |
 | UrbanStore | `store` | `admin@urbanstore.demo` | `Demo1234!` |
 | Estudio Jurídico XYZ | `legal` | `admin@estudioxyz.demo` | `Demo1234!` |
+| Consultorio Dental Sonrisa | `dental` | `admin@sonrisa.demo` | `Demo1234!` |
+
+Usuarios con otros roles, útiles para probar permisos:
+- `bioquimica@laboratorioabc.demo`: valida resultados de laboratorio. El administrador no puede hacerlo.
+- `odontologa@sonrisa.demo`: lee y edita la historia clínica.
+- `recepcion@sonrisa.demo`: agenda y cobra, pero no ve la historia clínica.
+
+Todos usan la contraseña `Demo1234!`.
 
 Iniciar sesión con cuentas de organizaciones distintas es la forma más rápida de comprobar el aislamiento multitenant y el nav condicionado por módulo activo.
 
@@ -188,10 +206,17 @@ ruff check . && ruff format --check .
 
 # Frontend
 cd frontend
-npm run test        # vitest
-npm run lint        # eslint
-npx tsc -b          # type-check
+npm run test           # vitest
+npm run test:coverage  # vitest con cobertura
+npm run lint           # eslint
+npx tsc -b             # type-check
+
+# Extremo a extremo (Playwright, contra el backend real con el seed cargado)
+npm run test:e2e         # ~6 min; levanta el frontend si no está corriendo
+npm run test:e2e:report  # informe HTML de la última corrida
 ```
+
+Las pruebas E2E necesitan `docker compose up -d` y `seed_demo`. Cada corrida crea sus propios datos, así que se puede repetir sin limpiar la base. Detalle en [`docs/test-plan.md`](docs/test-plan.md).
 
 Los tests de backend usan `config.settings.test` sobre PostgreSQL real (nunca SQLite: el motor de reservas depende de constraints propios de Postgres).
 
@@ -214,6 +239,10 @@ Aplican a todo el código, en todas las fases. Están definidos en detalle en [`
 
 | Documento | Contenido |
 |---|---|
+| [`docs/architecture.md`](docs/architecture.md) | Arquitectura actual: capas, multitenancy, módulos, eventos, seguridad, frontend, despliegue y deuda conocida |
+| [`docs/architecture-c4.md`](docs/architecture-c4.md) | Diagramas C4: contexto, contenedores, componentes y código |
+| [`docs/process-swimlanes.md`](docs/process-swimlanes.md) | Procesos de negocio por piscinas: cita, laboratorio y expediente odontológico |
+| [`docs/visor-arquitectura/index.html`](docs/visor-arquitectura/index.html) | Visor interactivo de los diagramas C4 y de piscinas: abrir el archivo en el navegador (ej. `…/index.html#backend`) |
 | [`docs/roadmap.md`](docs/roadmap.md) | MVP, funciones de 2ª etapa, riesgos, estado actual y próximos pasos |
 | [`docs/checklist.md`](docs/checklist.md) | Detalle fase por fase de lo entregado |
 | [`docs/erd.md`](docs/erd.md) | Modelo de datos completo (core + módulos) |

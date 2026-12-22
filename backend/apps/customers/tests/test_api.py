@@ -77,6 +77,10 @@ def test_cannot_delete_customer_of_other_organization(auth_client, other_organiz
         ("perez", ["Ana", "Bruno"]),  # coincide por apellido en ambos (case-insensitive)
         ("0999", ["Ana"]),  # coincide por teléfono
         ("zzz-no-existe", []),
+        # Regresión (E2E Odontología, 2026-12-21): nombre y apellido juntos no encontraban a nadie.
+        ("Ana Perez", ["Ana"]),
+        ("perez  ana", ["Ana"]),  # cada palabra debe coincidir en algún campo, en cualquier orden
+        ("Ana Gomez", []),  # todas las palabras deben coincidir, no basta con una
     ],
 )
 def test_search_matches_name_document_phone_and_email(auth_client, organization, query, expected_names):

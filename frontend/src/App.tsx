@@ -53,6 +53,15 @@ const LabOrderListPage = lazy(() =>
 const LabOrderDetailPage = lazy(() =>
   import("@/features/laboratory/LabOrderDetailPage").then((m) => ({ default: m.LabOrderDetailPage }))
 );
+const DentalPatientListPage = lazy(() =>
+  import("@/features/dental/DentalPatientListPage").then((m) => ({ default: m.DentalPatientListPage }))
+);
+const OpenDentalRecordPage = lazy(() =>
+  import("@/features/dental/OpenDentalRecordPage").then((m) => ({ default: m.OpenDentalRecordPage }))
+);
+const DentalRecordPage = lazy(() =>
+  import("@/features/dental/DentalRecordPage").then((m) => ({ default: m.DentalRecordPage }))
+);
 const LabTestDetailPage = lazy(() =>
   import("@/features/laboratory/LabTestDetailPage").then((m) => ({ default: m.LabTestDetailPage }))
 );
@@ -126,6 +135,12 @@ export function App() {
             <Route path="/laboratorio/pedidos" element={<LabOrderListPage />} />
             <Route path="/laboratorio/pedidos/:id" element={<LabOrderDetailPage />} />
             <Route path="/laboratorio/pruebas/:id" element={<LabTestDetailPage />} />
+          </Route>
+
+          <Route element={<ModuleLayout moduleCode="dental" />}>
+            <Route path="/odontologia/pacientes" element={<DentalPatientListPage />} />
+            <Route path="/odontologia/pacientes/nuevo" element={<OpenDentalRecordPage />} />
+            <Route path="/odontologia/pacientes/:id" element={<DentalRecordPage />} />
           </Route>
 
           <Route element={<ModuleLayout moduleCode="store" />}>

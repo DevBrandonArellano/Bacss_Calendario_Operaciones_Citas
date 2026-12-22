@@ -45,11 +45,13 @@ INSTALLED_APPS = [
     "apps.tasks",
     "apps.search",
     "apps.reports",
+    "apps.clinical",
     # módulos especializados por rubro (docs/module-system.md)
     "apps.modules.moto",
     "apps.modules.laboratory",
     "apps.modules.store",
     "apps.modules.legal",
+    "apps.modules.dental",
 ]
 
 MIDDLEWARE = [

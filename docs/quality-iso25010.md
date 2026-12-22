@@ -26,3 +26,17 @@ Estos objetivos se revisan y ajustan si la experiencia de una fase muestra que u
 | Adecuación funcional | Cifras comparables y veraces | Variación solo con base de comparación; «hoy» según la zona horaria de la empresa | Pruebas de `period`, `format` y `business_today` |
 | Mantenibilidad | Lógica fuera de la UI | Rangos, rejilla horaria, URL, acciones por estado y agrupación en módulos puros con pruebas unitarias | `features/appointments/agenda/*.test.ts` |
 | Eficiencia (front) | Core Web Vitals (LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1) | **Sin medir** | Pendiente: Lighthouse y datos de campo sobre el despliegue real |
+
+## Resultados medidos — Odontología MVP-A y E2E de todo el programa (2026-12-21)
+
+| Característica | Objetivo | Resultado | Cómo se midió |
+|---|---|---|---|
+| Adecuación funcional | Cada criterio de aceptación con al menos un test de aceptación/E2E | 171 escenarios E2E: core, Taller, Laboratorio, Tienda, Legal y Odontología, incluidas las transiciones de estado completas y la separación de funciones por rol | Playwright contra el backend real (`frontend/e2e/`); dos corridas seguidas sin fallos |
+| Usabilidad / accesibilidad | 0 violaciones WCAG 2.1 AA | **0** en 44 pantallas × claro y oscuro (todas las del programa) | axe-core dentro de Playwright, automatizado; antes era manual y cubría 8 pantallas |
+| Usabilidad / accesibilidad | Nombre accesible que contiene el texto visible (WCAG 2.5.3) | Corregido en 7 componentes: «Ver detalle» de cuatro listados, cabeceras de día, celdas del mes y bloques de cita | Encontrado por la suite axe; con test de regresión (`AppointmentBlock.test.tsx`) |
+| Usabilidad / responsive | Sin desplazamiento horizontal en el celular | 17 pantallas en Pixel 7; menú y ficha odontológica usables con toques | `e2e/transversal/responsive.spec.ts` |
+| Adecuación funcional | Búsqueda que entiende nombre y apellido juntos | Clientes y búsqueda global encuentran «Carlos Andrade»; antes, 0 resultados | `tests/test_search.py`, pruebas de API |
+| Fiabilidad | Sin errores 500 bajo carga en desarrollo | Corregido el agotamiento de conexiones a PostgreSQL con `runserver` | `tests/test_settings_dev.py` |
+| Mantenibilidad | Cobertura ≥ 80 % global, ≥ 90 % en lo crítico | Backend 91 % (código de Odontología y perfil clínico 94–100 %); frontend 87 % de líneas. **Pendientes:** `core/owner_access.py` 59 % y `core/permissions.py` 80 % | `pytest --cov`, `npm run test:coverage` |
+| Seguridad | 0 hallazgos críticos o altos abiertos | **Se cumple en el frontend:** `npm audit` con 0 vulnerabilidades, de producción y de desarrollo, tras actualizar `axios`, `follow-redirects`, `react-router`, `vite`, `vitest` y `cross-spawn`. El backend (`pip-audit`) no se revisó de nuevo en esta fecha | `npm audit`, 2026-12-21 |
+

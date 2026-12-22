@@ -46,3 +46,9 @@ Thumbs.db
 backend/celerybeat-schedule*
 
 frontend/dist-ssr/
+
+# Pruebas del frontend (cobertura y Playwright)
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.auth/

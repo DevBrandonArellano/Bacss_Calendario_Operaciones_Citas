@@ -1,4 +1,4 @@
-export type DocumentOwnerType = "customer" | "appointment" | "case" | "work_order" | "patient" | "order";
+export type DocumentOwnerType = "customer" | "appointment" | "case" | "work_order" | "patient" | "order" | "dental_record";
 
 export const DOCUMENT_OWNER_TYPE_LABELS: Record<DocumentOwnerType, string> = {
   customer: "Cliente",
@@ -7,6 +7,7 @@ export const DOCUMENT_OWNER_TYPE_LABELS: Record<DocumentOwnerType, string> = {
   work_order: "Orden de trabajo",
   patient: "Paciente",
   order: "Pedido",
+  dental_record: "Expediente odontológico",
 };
 
 export interface Document {

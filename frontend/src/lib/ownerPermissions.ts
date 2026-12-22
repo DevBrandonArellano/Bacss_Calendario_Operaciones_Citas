@@ -9,6 +9,7 @@ export const OWNER_WRITE_PERMISSION = {
   work_order: "moto:write",
   patient: "laboratory:write",
   order: "store:write",
+  dental_record: "dental_images:write",
 } as const;
 
 export type OwnerType = keyof typeof OWNER_WRITE_PERMISSION;

@@ -1,7 +1,7 @@
 import { Clock, ShieldCheck } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
-import { pageTitleFor, visibleSections } from "@/components/navigation";
+import { MODULE_SECTIONS, pageTitleFor, visibleSections } from "@/components/navigation";
 
 const SECTIONS = [
   {
@@ -26,6 +26,13 @@ describe("visibleSections", () => {
     const sections = visibleSections(SECTIONS, (p) => p === "audit:read");
 
     expect(sections[0].items.map((i) => i.label)).toEqual(["Horarios", "Auditoría"]);
+  });
+
+  it("Odontología solo aparece para quien puede leer la historia clínica", () => {
+    const dental = MODULE_SECTIONS.filter((m) => m.code === "dental").map((m) => m.section);
+
+    expect(visibleSections(dental, () => false)).toEqual([]);
+    expect(visibleSections(dental, (p) => p === "dental_records:read")[0].title).toBe("Odontología");
   });
 
   it("la pantalla de auditoría tiene título propio", () => {

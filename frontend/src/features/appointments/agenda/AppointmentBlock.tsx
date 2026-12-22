@@ -25,6 +25,16 @@ export function AppointmentBlock({ block, selected, showEmployee, onSelect }: Ap
   const style = APPOINTMENT_STATUS_STYLE[appointment.status];
   const Icon = style.icon;
   const laneWidth = 100 / lanes;
+  const showsTwoLines = height >= TWO_LINES_MIN_HEIGHT;
+  const showsThreeLines = height >= THREE_LINES_MIN_HEIGHT;
+  // WCAG 2.5.3: el nombre accesible es el texto visible; lo que el bloque no alcanza a
+  // mostrar se agrega solo para lectores de pantalla.
+  const hiddenDetails = [
+    !showsTwoLines && `hasta ${shortTime(appointment.end_time)}`,
+    !showsThreeLines && appointment.service_name,
+    !(showsThreeLines && showEmployee) && `con ${appointment.employee_name}`,
+    style.label,
+  ].filter(Boolean);
 
   return (
     <button
@@ -33,7 +43,6 @@ export function AppointmentBlock({ block, selected, showEmployee, onSelect }: Ap
         event.stopPropagation();
         onSelect(appointment);
       }}
-      aria-label={describeAppointment(appointment)}
       title={describeAppointment(appointment)}
       className={cn(
         "absolute flex min-h-0 flex-col items-start justify-start gap-0.5 overflow-hidden rounded-lg border-0 border-l-4 px-2 py-1 text-left text-xs leading-tight shadow-none transition-shadow hover:bg-subtle hover:shadow-card",
@@ -50,18 +59,19 @@ export function AppointmentBlock({ block, selected, showEmployee, onSelect }: Ap
       <span className="flex w-full items-center gap-1 font-semibold">
         <Icon className="size-3 shrink-0" aria-hidden="true" />
         <span className="truncate">
-          {height >= TWO_LINES_MIN_HEIGHT
+          {showsTwoLines
             ? `${shortTime(appointment.start_time)} – ${shortTime(appointment.end_time)}`
             : `${shortTime(appointment.start_time)} ${appointment.customer_name}`}
         </span>
       </span>
-      {height >= TWO_LINES_MIN_HEIGHT && <span className="w-full truncate font-medium">{appointment.customer_name}</span>}
-      {height >= THREE_LINES_MIN_HEIGHT && (
+      {showsTwoLines && <span className="w-full truncate font-medium">{appointment.customer_name}</span>}
+      {showsThreeLines && (
         <span className="w-full truncate opacity-90">
           {appointment.service_name}
           {showEmployee ? ` · ${appointment.employee_name}` : ""}
         </span>
       )}
+      <span className="sr-only">{hiddenDetails.join(", ")}</span>
     </button>
   );
 }

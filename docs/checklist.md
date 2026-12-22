@@ -330,8 +330,74 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [x] Pantalla Auditoría con filtros y exportación CSV auditada
 - [ ] Pendiente (Fase 14): IP real detrás de Nginx (`X-Forwarded-For` de confianza) y política de retención de auditoría
 
+## Fase 16 — Varias sedes como capacidad del core (transversal) — POSPUESTA
+
+**Decisión 2026-12-21:** el MVP de Odontología va sin sedes, pero diseñado para tenerlas (historia clínica de la empresa, atención con sede obligatoria, listados con `?branch=`, permisos que no dependen de la sede). Esta fase se activa cuando un cliente con varias sedes la necesite. Aplica a todos los rubros.
+
+- [x] Auditoría por módulo de cómo se usa la sede (hecha en la 17.0; ver la especificación)
+- [x] Brechas del core verificadas: profesional en una sede o en todas, horario del profesional sin sede, sin alcance de usuario por sede, sin filtro de sede en reportes
+- [ ] Profesional en varias sedes (`Employee.branches`, M2M con migración de datos)
+- [ ] El motor respeta la sede del horario del profesional
+- [ ] Filtro `?branch=` en citas y reportes
+- [ ] Bajo demanda: restringir usuarios a ciertas sedes; sede en órdenes de Taller, Laboratorio y Legal
+- [ ] ADR de alcance por sede
+- [ ] Tests entre sedes, aislamiento entre empresas y regresión de los 4 módulos
+- [ ] Commit convencional propuesto
+
+## Fase 17 — Módulo Odontología con metodología Lean (aprobada 2026-12-21)
+
+Consultorios y clínicas dentales en Ecuador. Se construye un MVP, se prueba con 1 o 2 consultorios piloto y los incrementos se deciden con lo que digan los usuarios. Lean recorta funciones, no controles: aislamiento, permisos clínicos, inmutabilidad de lo firmado y auditoría van desde el MVP. Especificación: https://claude.ai/artifact/43BnTjLkbku4yvamHDRUTU
+
+### 17.0 — Auditoría y especificación (sin código)
+
+- [x] Auditoría verificada en código y matriz de reutilizar / extender / corregir / crear
+- [x] Brechas, riesgos y 4 contradicciones entre la documentación y el código
+- [x] Decisión sobre el paciente: `Customer` + `ClinicalProfile` en el core (opción A)
+- [x] Modelo de dominio y diagrama ER en Mermaid
+- [x] Diseño del odontograma: FDI, superficies, eventos que solo se agregan, reconstrucción por fecha
+- [x] Ciclo de la atención: borrador → firmada → adendas
+- [x] Matriz de permisos clínicos con plantillas de rol
+- [x] Flujos, pantallas y navegación
+- [x] Revisión normativa con fuentes identificadas — *texto primario del AM 00115-2021 y del AM 5216 pendiente de leer y de validación jurídica*
+- [x] Estrategia de pruebas y plan Lean con hipótesis y métricas
+- [x] **Visto bueno del usuario** (2026-12-21: plan Lean aprobado, MVP sin sedes)
+
+### 17.1 MVP-A — Base del módulo, perfil clínico y expediente
+
+- [x] `ModuleCode.DENTAL`, registro del módulo y nav dinámica
+- [x] App `clinical` con `ClinicalProfile` (número de HC por empresa, emergencia, representante, alergias, medicación, antecedentes)
+- [x] `DentalRecord` (expediente de la empresa)
+- [x] Permisos `dental_records:*` y `dental_images:*` en el rol profesional; ninguno en recepción
+- [x] Documentos del expediente (`dental_record`) con descarga auditada
+- [x] Pantallas: Pacientes y Ficha (Resumen, Antecedentes, Documentos), más Abrir expediente
+- [x] Tests: aislamiento, 403 por rol, 404 sin módulo, auditoría de lectura, duplicados (pytest 449, vitest 503; cobertura del backend nuevo 99%)
+- [x] Seed: «Consultorio Dental Sonrisa» (odontóloga, recepción, dos expedientes ficticios)
+- [x] Revisión en navegador (claro/oscuro) y axe de las tres pantallas: Playwright, 36 escenarios E2E, axe 0 violaciones, celular
+- [x] E2E de todo el programa con Playwright: core, cuatro módulos, Odontología, axe en 44 pantallas × 2 temas y celular; 171 escenarios, dos corridas seguidas sin fallos (`docs/test-plan.md`)
+- [x] Defectos que encontró el E2E, cada uno con su test de regresión: búsqueda global con varias palabras, nombre accesible distinto del texto visible (WCAG 2.5.3) y conexiones agotadas en desarrollo
+- [x] Commit convencional propuesto
+
+### 17.2 MVP-B — Atención, odontograma y diagnósticos (cierra el MVP)
+
+- [ ] `DentalVisit` (con sede obligatoria) borrador → firmada, `VisitAddendum`, `content_hash`
+- [ ] Odontograma: `ToothFinding`, `DentalCondition` (catálogo editable), reconstrucción por fecha
+- [ ] `Diagnosis` y `PerformedProcedure`
+- [ ] «Atender» desde la cita y atención sin cita
+- [ ] Pantallas: espacio de trabajo de la atención, odontograma accesible (teclado, claro/oscuro, móvil)
+- [ ] Tests: inmutabilidad por todas las vías, `reconstruct()`, límites FDI, accesibilidad
+- [ ] Commit convencional propuesto
+- [ ] **Hito: piloto con 1 o 2 consultorios y medición de hipótesis**
+
+### Incrementos posteriores (orden según el piloto)
+
+- [ ] Incremento 2: planes de tratamiento, consentimientos, «Agendar» desde el plan, saldo con pagos del core
+- [ ] Incremento 3: PDF del 033, reportes dentales, roles propios con plantillas, CPO/IHOS, comparación de odontogramas, convergencia del `Patient` de Laboratorio
+- [ ] Validación normativa completa y backups probados antes de vender a clínicas grandes
+- [ ] Regresión de los módulos existentes en verde en cada incremento
+
 ## Criterio de éxito final (validación end-to-end)
 
 - [ ] Crear empresa "Motors Ecuador", activar módulo Taller, 3 empleados, 20 servicios, 2 sucursales, 500 clientes, 700 motos, horarios y citas agendadas
 - [ ] Crear empresa "Laboratorio ABC" con solo Clientes, Citas y Laboratorio activos
 - [ ] Confirmar que ambas empresas operan de forma totalmente independiente, sin datos visibles entre sí
+- [ ] Crear un consultorio odontológico con varios odontólogos: la recepción agenda pero no ve la historia clínica, y una atención firmada no se puede modificar (con 2 sedes, cuando se active la Fase 16)

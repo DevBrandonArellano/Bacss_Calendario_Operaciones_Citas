@@ -122,7 +122,7 @@ export function WorkOrderListPage() {
                             <Link
                               to={`/ordenes-trabajo/${order.id}`}
                               className={buttonStyles({ variant: "ghost", size: "sm" })}
-                              aria-label={`Ver orden de ${order.motorcycle_plate}`}
+                              aria-label={`Ver detalle de la orden de ${order.motorcycle_plate}`}
                             >
                               Ver detalle
                             </Link>

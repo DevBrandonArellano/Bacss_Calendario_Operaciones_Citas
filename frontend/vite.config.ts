@@ -21,6 +21,15 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: "./src/test-setup.ts",
+      // Las pruebas E2E (Playwright) viven en e2e/ y corren con `npm run test:e2e`, no con vitest.
+      include: ["src/**/*.test.{ts,tsx}"],
+      coverage: {
+        provider: "v8",
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: ["src/**/*.test.{ts,tsx}", "src/test-support/**", "src/test-setup.ts", "src/entry-server.tsx", "src/main.tsx"],
+        reporter: ["text-summary", "html"],
+        reportsDirectory: "./coverage",
+      },
     },
   };
 });
