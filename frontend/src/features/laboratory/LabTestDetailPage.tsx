@@ -1,202 +1,267 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { ArrowRight, ShieldCheck } from "lucide-react";
+import { useCallback, useState, type FormEvent } from "react";
+import { useParams } from "react-router-dom";
 
 import { ApiError } from "@/api/client";
-import {
-  collectSample,
-  getLabResult,
-  getLabTest,
-  recordLabResult,
-  transitionLabTest,
-  validateLabResult,
-} from "@/features/laboratory/api";
-import { LAB_PROCESS_STATUS_LABELS } from "@/types/laboratory";
-import type { LabResult, LabTest } from "@/types/laboratory";
+import { BackLink } from "@/components/ui/BackLink";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { ConfirmActionDialog } from "@/components/ui/ConfirmActionDialog";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { useAuth } from "@/features/auth/useAuth";
+import { collectSample, getLabResult, getLabTest, recordLabResult, transitionLabTest, validateLabResult } from "@/features/laboratory/api";
+import { LAB_STATUS_TONE, labNextStep } from "@/features/laboratory/labRules";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { errorMessage } from "@/lib/errors";
+import { LAB_PROCESS_STATUS_LABELS, SAMPLE_STATUS_LABELS, type LabResult, type LabTest } from "@/types/laboratory";
+
+interface LabTestView {
+  test: LabTest;
+  result: LabResult | null;
+  resultError: string | null;
+}
+
+/** El valor clínico se pide aparte (permiso `lab_results:read`, acceso auditado). */
+async function loadLabTest(id: string): Promise<LabTestView> {
+  const test = await getLabTest(id);
+  if (!test.result) return { test, result: null, resultError: null };
+  try {
+    return { test, result: await getLabResult(test.result.id), resultError: null };
+  } catch (err) {
+    const forbidden = err instanceof ApiError && err.status === 403;
+    return { test, result: null, resultError: forbidden ? "No tienes permiso para ver el valor clínico de este resultado." : "No se pudo cargar el resultado." };
+  }
+}
 
 export function LabTestDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const [labTest, setLabTest] = useState<LabTest | null>(null);
-  const [result, setResult] = useState<LabResult | null>(null);
-  const [resultAccessError, setResultAccessError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [acting, setActing] = useState(false);
-
-  const [sampleType, setSampleType] = useState("");
-  const [resultValue, setResultValue] = useState("");
-  const [unit, setUnit] = useState("");
-  const [referenceRange, setReferenceRange] = useState("");
-  const [observations, setObservations] = useState("");
-
-  async function loadLabTest(testId: string) {
-    const data = await getLabTest(testId);
-    setLabTest(data);
-
-    if (data.result) {
-      try {
-        const resultData = await getLabResult(data.result.id);
-        setResult(resultData);
-        setResultAccessError(null);
-      } catch (err) {
-        setResult(null);
-        setResultAccessError(
-          err instanceof ApiError && err.status === 403
-            ? "No tienes permiso para ver el valor clínico de este resultado."
-            : "No se pudo cargar el resultado."
-        );
-      }
-    } else {
-      setResult(null);
-      setResultAccessError(null);
-    }
-  }
-
-  useEffect(() => {
-    if (!id) return;
-    loadLabTest(id)
-      .catch(() => setError("No se pudo cargar la prueba."))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  async function runAction(action: () => Promise<LabTest>) {
-    if (!id) return;
-    setActing(true);
-    setError(null);
-    try {
-      await action();
-      await loadLabTest(id);
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo completar la acción.";
-      setError(message);
-    } finally {
-      setActing(false);
-    }
-  }
-
-  async function handleCollectSample(event: FormEvent) {
-    event.preventDefault();
-    await runAction(() => collectSample(id!, { sample_type: sampleType }));
-    setSampleType("");
-  }
-
-  async function handleRecordResult(event: FormEvent) {
-    event.preventDefault();
-    await runAction(() =>
-      recordLabResult(id!, {
-        result_value: resultValue,
-        unit,
-        reference_range: referenceRange,
-        observations,
-      })
-    );
-    setResultValue("");
-    setUnit("");
-    setReferenceRange("");
-    setObservations("");
-  }
-
-  if (loading) return <p>Cargando...</p>;
-  if (error && !labTest) return <p className="form-error">{error}</p>;
-  if (!labTest) return null;
+  const { id = "" } = useParams<{ id: string }>();
+  const loader = useCallback(() => loadLabTest(id), [id]);
+  const [state, reload] = useAsyncResource(loader);
 
   return (
-    <div>
-      <Link to={`/laboratorio/pedidos/${labTest.lab_order}`}>&larr; Volver al pedido</Link>
-      <div className="toolbar">
-        <h1>
-          {labTest.test_code} · {labTest.test_name}
-        </h1>
-        <span className={`badge badge-status-${labTest.status}`}>
-          {LAB_PROCESS_STATUS_LABELS[labTest.status]}
-        </span>
+    <ResourceView state={state} errorTitle="No se pudo cargar la prueba" onRetry={reload} skeletonClassName="h-96">
+      {(view) => <LabTestDetail view={view} onChanged={reload} />}
+    </ResourceView>
+  );
+}
+
+function LabTestDetail({ view, onChanged }: { view: LabTestView; onChanged: () => void }) {
+  const { test, result, resultError } = view;
+  const { can } = useAuth();
+  const step = labNextStep(test.status);
+  const allowed = step.kind !== "done" && can(step.permission);
+
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingValidation, setConfirmingValidation] = useState(false);
+
+  /** Devuelve true si salió bien: los formularios solo se limpian en ese caso. */
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await action();
+      onChanged();
+      return true;
+    } catch (err) {
+      setActionError(errorMessage(err, "No se pudo completar la acción."));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <BackLink to={`/laboratorio/pedidos/${test.lab_order}`} label="Volver al pedido" />
+      <PageHeader
+        title={`${test.test_code} · ${test.test_name}`}
+        description={test.patient_name ? `Paciente: ${test.patient_name}` : undefined}
+        actions={<StatusBadge label={LAB_PROCESS_STATUS_LABELS[test.status]} tone={LAB_STATUS_TONE[test.status]} className="px-3 py-1 text-sm" />}
+      />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="flex flex-col gap-3">
+          <h2 className="m-0 text-lg font-semibold text-ink">Muestra</h2>
+          {test.sample ? (
+            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-muted">Tipo</dt>
+              <dd className="m-0 text-ink">{test.sample.sample_type}</dd>
+              <dt className="text-muted">Estado</dt>
+              <dd className="m-0 text-ink">{SAMPLE_STATUS_LABELS[test.sample.status]}</dd>
+              {test.sample.collected_at && (
+                <>
+                  <dt className="text-muted">Tomada</dt>
+                  <dd className="m-0 text-ink">{new Date(test.sample.collected_at).toLocaleString("es-EC")}</dd>
+                </>
+              )}
+            </dl>
+          ) : (
+            <p className="m-0 text-sm text-muted">Todavía no se registra la muestra.</p>
+          )}
+        </Card>
+
+        <Card className="flex flex-col gap-3">
+          <h2 className="m-0 text-lg font-semibold text-ink">Resultado</h2>
+          {resultError && (
+            <p role="alert" className="form-error m-0">
+              {resultError}
+            </p>
+          )}
+          {result ? (
+            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-muted">Valor</dt>
+              <dd className="m-0 text-base font-semibold text-ink">
+                {result.result_value} {result.unit}
+              </dd>
+              {result.reference_range && (
+                <>
+                  <dt className="text-muted">Referencia</dt>
+                  <dd className="m-0 text-ink">{result.reference_range}</dd>
+                </>
+              )}
+              {result.observations && (
+                <>
+                  <dt className="text-muted">Observaciones</dt>
+                  <dd className="m-0 whitespace-pre-line text-ink">{result.observations}</dd>
+                </>
+              )}
+              {result.validated_at && (
+                <>
+                  <dt className="text-muted">Validado</dt>
+                  <dd className="m-0 text-ink">{new Date(result.validated_at).toLocaleString("es-EC")}</dd>
+                </>
+              )}
+            </dl>
+          ) : (
+            !resultError && <p className="m-0 text-sm text-muted">Sin resultado registrado todavía.</p>
+          )}
+        </Card>
       </div>
 
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
-      )}
-
-      {labTest.sample && (
-        <p>
-          Muestra: {labTest.sample.sample_type} · {labTest.sample.status}
-        </p>
-      )}
-
-      {resultAccessError && (
-        <p role="alert" className="form-error">
-          {resultAccessError}
-        </p>
-      )}
-      {result && (
-        <div>
-          <h2>Resultado</h2>
-          <p>
-            Valor: {result.result_value} {result.unit}
+      <Card className="mt-6 flex flex-col gap-4">
+        <h2 className="m-0 text-lg font-semibold text-ink">Siguiente paso</h2>
+        {step.kind === "done" ? (
+          <p className="m-0 text-sm text-muted">Esta prueba llegó a su estado final.</p>
+        ) : !allowed ? (
+          <p className="m-0 text-sm text-muted">
+            {step.label}. {step.kind === "validate" ? "Solo quien tiene permiso para validar resultados clínicos puede hacerlo." : "No tienes permiso para avanzar esta prueba."}
           </p>
-          {result.reference_range && <p>Rango de referencia: {result.reference_range}</p>}
-          {result.observations && <p>Observaciones: {result.observations}</p>}
-          {result.validated_at && <p>Validado el {new Date(result.validated_at).toLocaleString("es-EC")}</p>}
-        </div>
+        ) : step.kind === "transition" ? (
+          <div>
+            <Button variant="primary" disabled={busy} onClick={() => void run(() => transitionLabTest(test.id, step.to))}>
+              <ArrowRight className="size-4" aria-hidden="true" />
+              {step.label}
+            </Button>
+          </div>
+        ) : step.kind === "validate" ? (
+          <div>
+            <Button variant="primary" disabled={busy} onClick={() => setConfirmingValidation(true)}>
+              <ShieldCheck className="size-4" aria-hidden="true" />
+              {step.label}
+            </Button>
+          </div>
+        ) : step.kind === "collect_sample" ? (
+          <CollectSampleForm busy={busy} onSubmit={(sampleType) => run(() => collectSample(test.id, { sample_type: sampleType }))} />
+        ) : (
+          <RecordResultForm busy={busy} onSubmit={(payload) => run(() => recordLabResult(test.id, payload))} />
+        )}
+        {actionError && !confirmingValidation && (
+          <p role="alert" className="form-error m-0">
+            {actionError}
+          </p>
+        )}
+      </Card>
+
+      {confirmingValidation && (
+        <ConfirmActionDialog
+          title="Validar resultado"
+          message={`Vas a validar el resultado de ${test.test_name}${test.patient_name ? ` de ${test.patient_name}` : ""}. Queda registrado a tu nombre en la auditoría y habilita su entrega.`}
+          confirmLabel="Validar"
+          busyLabel="Validando..."
+          busy={busy}
+          error={actionError}
+          onConfirm={() => void run(() => validateLabResult(test.id)).then((ok) => ok && setConfirmingValidation(false))}
+          onClose={() => {
+            setConfirmingValidation(false);
+            setActionError(null);
+          }}
+        />
       )}
+    </>
+  );
+}
 
-      {labTest.status === "ordered" && (
-        <button type="button" disabled={acting} onClick={() => runAction(() => transitionLabTest(id!, "sample_pending"))}>
-          Marcar esperando toma de muestra
-        </button>
-      )}
+function CollectSampleForm({ busy, onSubmit }: { busy: boolean; onSubmit: (sampleType: string) => Promise<boolean> }) {
+  const [sampleType, setSampleType] = useState("");
+  const [submitted, setSubmitted] = useState(false);
 
-      {labTest.status === "sample_pending" && (
-        <form onSubmit={handleCollectSample} className="auth-form">
-          <h2>Registrar muestra</h2>
-          <label htmlFor="sample-type">Tipo de muestra</label>
-          <input id="sample-type" value={sampleType} onChange={(e) => setSampleType(e.target.value)} required />
-          <button type="submit" disabled={acting}>
-            {acting ? "Guardando..." : "Registrar muestra"}
-          </button>
-        </form>
-      )}
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (!sampleType.trim()) return;
+    if (await onSubmit(sampleType.trim())) setSampleType("");
+  }
 
-      {labTest.status === "sample_taken" && (
-        <button type="button" disabled={acting} onClick={() => runAction(() => transitionLabTest(id!, "processing"))}>
-          Iniciar procesamiento
-        </button>
-      )}
+  return (
+    <form onSubmit={handleSubmit} noValidate aria-label="Registrar muestra" className="flex flex-wrap items-end gap-3">
+      <div className="w-72">
+        <Field label="Tipo de muestra" hint="Por ejemplo: sangre venosa, orina." error={submitted && !sampleType.trim() ? "Escribe el tipo de muestra." : null}>
+          {(control) => <input {...control} required value={sampleType} onChange={(e) => setSampleType(e.target.value)} />}
+        </Field>
+      </div>
+      <Button variant="primary" type="submit" disabled={busy} className="mb-6">
+        {busy ? "Guardando..." : "Registrar muestra"}
+      </Button>
+    </form>
+  );
+}
 
-      {labTest.status === "processing" && (
-        <form onSubmit={handleRecordResult} className="auth-form">
-          <h2>Registrar resultado</h2>
-          <label htmlFor="result-value">Valor</label>
-          <input id="result-value" value={resultValue} onChange={(e) => setResultValue(e.target.value)} required />
+interface ResultPayload {
+  result_value: string;
+  unit: string;
+  reference_range: string;
+  observations: string;
+}
 
-          <label htmlFor="result-unit">Unidad</label>
-          <input id="result-unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
+const EMPTY_RESULT: ResultPayload = { result_value: "", unit: "", reference_range: "", observations: "" };
 
-          <label htmlFor="result-range">Rango de referencia</label>
-          <input id="result-range" value={referenceRange} onChange={(e) => setReferenceRange(e.target.value)} />
+function RecordResultForm({ busy, onSubmit }: { busy: boolean; onSubmit: (payload: ResultPayload) => Promise<boolean> }) {
+  const [form, setForm] = useState<ResultPayload>(EMPTY_RESULT);
+  const [submitted, setSubmitted] = useState(false);
 
-          <label htmlFor="result-observations">Observaciones</label>
-          <textarea id="result-observations" value={observations} onChange={(e) => setObservations(e.target.value)} />
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (!form.result_value.trim()) return;
+    const trimmed = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()])) as unknown as ResultPayload;
+    if (await onSubmit(trimmed)) setForm(EMPTY_RESULT);
+  }
 
-          <button type="submit" disabled={acting}>
-            {acting ? "Guardando..." : "Registrar resultado"}
-          </button>
-        </form>
-      )}
-
-      {labTest.status === "result_available" && (
-        <button type="button" disabled={acting} onClick={() => runAction(() => validateLabResult(id!))}>
-          Validar resultado
-        </button>
-      )}
-
-      {labTest.status === "validated" && (
-        <button type="button" disabled={acting} onClick={() => runAction(() => transitionLabTest(id!, "delivered"))}>
-          Marcar como entregado
-        </button>
-      )}
-
-      {labTest.status === "delivered" && <p>Esta prueba llegó a su estado final.</p>}
-    </div>
+  return (
+    <form onSubmit={handleSubmit} noValidate aria-label="Registrar resultado" className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Valor" error={submitted && !form.result_value.trim() ? "Escribe el valor del resultado." : null}>
+          {(control) => <input {...control} required value={form.result_value} onChange={(e) => setForm({ ...form, result_value: e.target.value })} />}
+        </Field>
+        <Field label="Unidad">
+          {(control) => <input {...control} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />}
+        </Field>
+        <Field label="Rango de referencia">
+          {(control) => <input {...control} value={form.reference_range} onChange={(e) => setForm({ ...form, reference_range: e.target.value })} />}
+        </Field>
+      </div>
+      <Field label="Observaciones">
+        {(control) => <textarea {...control} rows={2} value={form.observations} onChange={(e) => setForm({ ...form, observations: e.target.value })} />}
+      </Field>
+      <div>
+        <Button variant="primary" type="submit" disabled={busy}>
+          {busy ? "Guardando..." : "Registrar resultado"}
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Brand } from "@/components/Brand";
 import { SidebarNav } from "@/components/SidebarNav";
 import { TopBar } from "@/components/TopBar";
-import { CORE_SECTIONS, MODULE_SECTIONS, UTILITY_SECTION } from "@/components/navigation";
+import { CORE_SECTIONS, MODULE_SECTIONS, UTILITY_SECTION, visibleSections } from "@/components/navigation";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/features/auth/useAuth";
 import { useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
@@ -19,7 +19,7 @@ const SIDEBAR_ID = "app-sidebar";
  * py-8 = 32) en vez de valores arbitrarios.
  */
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { logout, hasModule, modulesLoaded } = useAuth();
+  const { logout, hasModule, modulesLoaded, can } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
@@ -36,7 +36,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div
       className={cn(
-        "min-h-screen bg-page text-ink lg:grid",
+        "min-h-dvh bg-page text-ink lg:grid",
         collapsed ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"
       )}
     >
@@ -52,7 +52,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         id={SIDEBAR_ID}
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col gap-5 overflow-y-auto border-r border-line bg-chrome p-4 transition-transform duration-200",
-          "lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-auto lg:translate-x-0",
+          "lg:sticky lg:top-0 lg:z-30 lg:h-dvh lg:w-auto lg:translate-x-0",
           // Colapsada deja asomar los tooltips; expandida permite desplazar un menú largo.
           collapsed ? "lg:overflow-visible lg:px-3" : "lg:overflow-y-auto",
           menuOpen && "translate-x-0"
@@ -70,7 +70,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
 
         <SidebarNav
-          sections={[...CORE_SECTIONS, ...activeModuleSections, UTILITY_SECTION]}
+          sections={visibleSections([...CORE_SECTIONS, ...activeModuleSections, UTILITY_SECTION], can)}
           collapsed={collapsed}
           onNavigate={() => setMenuOpen(false)}
         />
@@ -103,7 +103,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           onToggleMenu={() => setMenuOpen((open) => !open)}
           onLogout={handleLogout}
         />
-        <main className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-[112rem] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 2xl:px-10">{children}</main>
       </div>
     </div>
   );

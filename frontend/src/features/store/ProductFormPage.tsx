@@ -1,239 +1,258 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { ApiError } from "@/api/client";
-import {
-  createProduct,
-  createProductVariant,
-  getProduct,
-  listProductVariants,
-  updateProduct,
-} from "@/features/store/api";
-import { PRODUCT_STATUS_LABELS } from "@/types/store";
-import type { ProductInput, ProductStatus, ProductVariant } from "@/types/store";
+import { BackLink } from "@/components/ui/BackLink";
+import { Button } from "@/components/ui/Button";
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { Card } from "@/components/ui/Card";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { Table, Td, Th, Tr } from "@/components/ui/Table";
+import { useAuth } from "@/features/auth/useAuth";
+import { createProduct, createProductVariant, getProduct, listProductVariants, updateProduct } from "@/features/store/api";
+import { formatAttributes, parseAttributes, validateProduct, type ProductErrors } from "@/features/store/storeRules";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { errorMessage } from "@/lib/errors";
+import { formatCurrency } from "@/lib/format";
+import { PRODUCT_STATUS_LABELS, type Product, type ProductInput, type ProductStatus } from "@/types/store";
 
-const STATUS_OPTIONS: ProductStatus[] = ["active", "inactive", "discontinued"];
-
-const EMPTY_FORM: Partial<ProductInput> = {
-  sku: "",
-  name: "",
-  description: "",
-  category: "",
-  price: "",
-  cost: "0",
-  stock: 0,
-  min_stock: 0,
-  status: "active",
-};
+const LIST_PATH = "/tienda/productos";
+const STATUS_OPTIONS = Object.keys(PRODUCT_STATUS_LABELS) as ProductStatus[];
 
 export function ProductFormPage({ mode }: { mode: "create" | "edit" }) {
   const { id } = useParams<{ id: string }>();
+  const loader = useCallback(() => (mode === "edit" && id ? getProduct(id) : Promise.resolve(null)), [mode, id]);
+  const [state, reload] = useAsyncResource(loader);
+
+  return (
+    <>
+      <BackLink to={LIST_PATH} label="Volver a productos" />
+      <PageHeader title={mode === "create" ? "Nuevo producto" : "Editar producto"} />
+      <ResourceView state={state} errorTitle="No se pudo cargar el producto" onRetry={reload} skeletonClassName="h-96">
+        {(product) => (
+          <div className="flex max-w-3xl flex-col gap-6">
+            <ProductForm key={product?.id ?? "new"} product={product} />
+            {product && <VariantsCard product={product} />}
+          </div>
+        )}
+      </ResourceView>
+    </>
+  );
+}
+
+function initialForm(product: Product | null): ProductInput {
+  return {
+    sku: product?.sku ?? "",
+    name: product?.name ?? "",
+    description: product?.description ?? "",
+    category: product?.category ?? "",
+    price: product?.price ?? "",
+    cost: product?.cost ?? "",
+    stock: product?.stock ?? 0,
+    min_stock: product?.min_stock ?? 0,
+    status: product?.status ?? "active",
+  };
+}
+
+function ProductForm({ product }: { product: Product | null }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState<Partial<ProductInput>>(EMPTY_FORM);
-  const [loading, setLoading] = useState(mode === "edit");
+  const [form, setForm] = useState<ProductInput>(() => initialForm(product));
+  const [errors, setErrors] = useState<ProductErrors>({});
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  const [variants, setVariants] = useState<ProductVariant[]>([]);
-  const [variantSku, setVariantSku] = useState("");
-  const [variantStock, setVariantStock] = useState("0");
-  const [addingVariant, setAddingVariant] = useState(false);
-  const [variantError, setVariantError] = useState<string | null>(null);
-
-  async function loadVariants(productId: string) {
-    const data = await listProductVariants({ product: productId });
-    setVariants(data.results);
-  }
-
-  useEffect(() => {
-    if (mode === "edit" && id) {
-      getProduct(id)
-        .then(setForm)
-        .then(() => loadVariants(id))
-        .catch(() => setError("No se pudo cargar el producto."))
-        .finally(() => setLoading(false));
-    }
-  }, [mode, id]);
-
-  function handleChange<K extends keyof ProductInput>(field: K, value: ProductInput[K]) {
-    setForm((prev) => ({ ...prev, [field]: value }));
+  function update<K extends keyof ProductInput>(field: K, value: ProductInput[K]) {
+    setForm((previous) => ({ ...previous, [field]: value }));
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const payload: ProductInput = {
+      ...form,
+      sku: form.sku.trim().toUpperCase(),
+      name: form.name.trim(),
+      category: form.category.trim(),
+      description: form.description.trim(),
+      cost: form.cost === "" ? "0" : form.cost,
+    };
+    const found = validateProduct(form);
+    setErrors(found);
+    if (Object.keys(found).length > 0 || saving) return;
     setSaving(true);
-    setError(null);
+    setServerError(null);
     try {
-      if (mode === "create") {
-        const created = await createProduct(form);
-        navigate(`/tienda/productos/${created.id}/editar`);
-      } else if (id) {
-        await updateProduct(id, form);
-        navigate("/tienda/productos");
+      if (product) {
+        await updateProduct(product.id, payload);
+        navigate(LIST_PATH);
+      } else {
+        const created = await createProduct(payload);
+        // Al crear se queda en la edición para poder agregar variantes.
+        navigate(`${LIST_PATH}/${created.id}/editar`);
       }
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo guardar el producto.";
-      setError(message);
+      setServerError(errorMessage(err, "No se pudo guardar el producto."));
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleAddVariant(event: FormEvent) {
+  return (
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+      <Card className="flex flex-col gap-4">
+        <h2 className="m-0 text-lg font-semibold text-ink">Producto</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="SKU" error={errors.sku}>
+            {(control) => <input {...control} required autoComplete="off" className="uppercase" value={form.sku} onChange={(e) => update("sku", e.target.value)} />}
+          </Field>
+          <Field label="Nombre" error={errors.name}>
+            {(control) => <input {...control} required value={form.name} onChange={(e) => update("name", e.target.value)} />}
+          </Field>
+          <Field label="Categoría">
+            {(control) => <input {...control} value={form.category} onChange={(e) => update("category", e.target.value)} />}
+          </Field>
+          <Field label="Estado">
+            {(control) => (
+              <select {...control} value={form.status} onChange={(e) => update("status", e.target.value as ProductStatus)}>
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {PRODUCT_STATUS_LABELS[option]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Precio de venta" error={errors.price}>
+            {(control) => <input {...control} type="number" inputMode="decimal" min="0" step="0.01" required value={form.price} onChange={(e) => update("price", e.target.value)} />}
+          </Field>
+          <Field label="Costo" hint="Para calcular margen; no se muestra al cliente." error={errors.cost}>
+            {(control) => <input {...control} type="number" inputMode="decimal" min="0" step="0.01" value={form.cost} onChange={(e) => update("cost", e.target.value)} />}
+          </Field>
+          <Field label="Stock mínimo" hint="Por debajo se marca «Stock bajo»." error={errors.min_stock}>
+            {(control) => <input {...control} type="number" inputMode="numeric" min="0" value={form.min_stock} onChange={(e) => update("min_stock", Number(e.target.value))} />}
+          </Field>
+        </div>
+        <Field label="Descripción">
+          {(control) => <textarea {...control} rows={3} value={form.description} onChange={(e) => update("description", e.target.value)} />}
+        </Field>
+      </Card>
+
+      {serverError && (
+        <p role="alert" className="form-error m-0">
+          {serverError}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <Button variant="primary" type="submit" disabled={saving}>
+          {saving ? "Guardando..." : product ? "Guardar cambios" : "Crear producto"}
+        </Button>
+        <Link to={LIST_PATH} className={buttonStyles()}>
+          Cancelar
+        </Link>
+      </div>
+    </form>
+  );
+}
+
+function VariantsCard({ product }: { product: Product }) {
+  const { can, organization } = useAuth();
+  const canWrite = can("store:write");
+  const loader = useCallback(() => listProductVariants({ product: product.id }), [product.id]);
+  const [state, reload] = useAsyncResource(loader);
+
+  const [sku, setSku] = useState("");
+  const [attributesText, setAttributesText] = useState("");
+  const [stock, setStock] = useState("0");
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const attributes = parseAttributes(attributesText);
+  const stockValue = Number(stock);
+  const errors = {
+    sku: submitted && !sku.trim() ? "Escribe el SKU de la variante." : null,
+    attributes: submitted && attributes === null ? "Usa el formato nombre=valor, separado por comas." : null,
+    stock: submitted && !(Number.isInteger(stockValue) && stockValue >= 0) ? "El stock debe ser un entero, 0 o mayor." : null,
+  };
+
+  async function handleAdd(event: FormEvent) {
     event.preventDefault();
-    if (!id) return;
-    setAddingVariant(true);
-    setVariantError(null);
+    setSubmitted(true);
+    if (!sku.trim() || attributes === null || !(Number.isInteger(stockValue) && stockValue >= 0) || saving) return;
+    setSaving(true);
+    setServerError(null);
     try {
-      await createProductVariant({ product: id, sku: variantSku, attributes: {}, stock: Number(variantStock) });
-      setVariantSku("");
-      setVariantStock("0");
-      await loadVariants(id);
+      await createProductVariant({ product: product.id, sku: sku.trim().toUpperCase(), attributes, stock: stockValue, price_override: null });
+      setSku("");
+      setAttributesText("");
+      setStock("0");
+      setSubmitted(false);
+      reload();
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo agregar la variante.";
-      setVariantError(message);
+      setServerError(errorMessage(err, "No se pudo agregar la variante."));
     } finally {
-      setAddingVariant(false);
+      setSaving(false);
     }
   }
 
-  if (loading) return <p>Cargando...</p>;
-
   return (
-    <div>
-      <h1>{mode === "create" ? "Nuevo producto" : "Editar producto"}</h1>
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
-      )}
-      <form onSubmit={handleSubmit} className="auth-form">
-        <label htmlFor="sku">SKU</label>
-        <input id="sku" value={form.sku ?? ""} onChange={(e) => handleChange("sku", e.target.value)} required />
-
-        <label htmlFor="name">Nombre</label>
-        <input id="name" value={form.name ?? ""} onChange={(e) => handleChange("name", e.target.value)} required />
-
-        <label htmlFor="category">Categoría</label>
-        <input
-          id="category"
-          value={form.category ?? ""}
-          onChange={(e) => handleChange("category", e.target.value)}
-        />
-
-        <label htmlFor="price">Precio</label>
-        <input
-          id="price"
-          type="number"
-          min="0"
-          step="0.01"
-          value={form.price ?? ""}
-          onChange={(e) => handleChange("price", e.target.value)}
-          required
-        />
-
-        <label htmlFor="cost">Costo</label>
-        <input
-          id="cost"
-          type="number"
-          min="0"
-          step="0.01"
-          value={form.cost ?? "0"}
-          onChange={(e) => handleChange("cost", e.target.value)}
-        />
-
-        <label htmlFor="min-stock">Stock mínimo</label>
-        <input
-          id="min-stock"
-          type="number"
-          min="0"
-          value={form.min_stock ?? 0}
-          onChange={(e) => handleChange("min_stock", Number(e.target.value))}
-        />
-
-        <label htmlFor="status">Estado</label>
-        <select
-          id="status"
-          value={form.status ?? "active"}
-          onChange={(e) => handleChange("status", e.target.value as ProductStatus)}
-        >
-          {STATUS_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {PRODUCT_STATUS_LABELS[option]}
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="description">Descripción</label>
-        <textarea
-          id="description"
-          value={form.description ?? ""}
-          onChange={(e) => handleChange("description", e.target.value)}
-        />
-
-        <div className="toolbar">
-          <button type="submit" disabled={saving}>
-            {saving ? "Guardando..." : "Guardar"}
-          </button>
-          <button type="button" onClick={() => navigate("/tienda/productos")}>
-            Cancelar
-          </button>
-        </div>
-      </form>
-
-      {mode === "edit" && id && (
-        <section aria-labelledby="variants-heading">
-          <h2 id="variants-heading">Variantes</h2>
-          <p>El stock de venta se controla por variante: cada producto necesita al menos una para poder venderse.</p>
-
-          {variants.length === 0 ? (
-            <p>Sin variantes todavía.</p>
+    <Card className="flex flex-col gap-4">
+      <h2 className="m-0 text-lg font-semibold text-ink">Variantes</h2>
+      <p className="m-0 text-sm text-muted">Cada talla, color o presentación que se vende por separado. Los pedidos se hacen por variante.</p>
+      <ResourceView state={state} errorTitle="No se pudieron cargar las variantes" onRetry={reload} skeletonClassName="h-24">
+        {(data) =>
+          data.results.length === 0 ? (
+            <p className="m-0 text-sm text-muted">Sin variantes todavía: agrega al menos una para poder venderlo.</p>
           ) : (
-            <table>
+            <Table caption={`Variantes de ${product.name}`}>
               <thead>
                 <tr>
-                  <th>SKU</th>
-                  <th>Stock</th>
-                  <th>Precio (override)</th>
+                  <Th>SKU</Th>
+                  <Th>Atributos</Th>
+                  <Th className="text-right">Stock</Th>
+                  <Th className="text-right">Precio</Th>
                 </tr>
               </thead>
               <tbody>
-                {variants.map((variant) => (
-                  <tr key={variant.id}>
-                    <td>{variant.sku}</td>
-                    <td>{variant.stock}</td>
-                    <td>{variant.price_override ?? "—"}</td>
-                  </tr>
+                {data.results.map((variant) => (
+                  <Tr key={variant.id}>
+                    <Td className="font-semibold">{variant.sku}</Td>
+                    <Td>{formatAttributes(variant.attributes) || "—"}</Td>
+                    <Td className="text-right tabular-nums">{variant.stock}</Td>
+                    <Td className="whitespace-nowrap text-right tabular-nums">{formatCurrency(variant.price_override ?? product.price, organization?.currency)}</Td>
+                  </Tr>
                 ))}
               </tbody>
-            </table>
-          )}
+            </Table>
+          )
+        }
+      </ResourceView>
 
-          <h3>Agregar variante</h3>
-          {variantError && (
-            <p role="alert" className="form-error">
-              {variantError}
+      {canWrite && (
+        <form onSubmit={handleAdd} noValidate aria-label="Agregar variante" className="flex flex-col gap-4 border-t border-line pt-4">
+          <div className="grid gap-4 sm:grid-cols-[1fr_2fr_8rem]">
+            <Field label="SKU de la variante" error={errors.sku}>
+              {(control) => <input {...control} required autoComplete="off" className="uppercase" value={sku} onChange={(e) => setSku(e.target.value)} />}
+            </Field>
+            <Field label="Atributos" hint="Ej.: talla=M, color=Rojo" error={errors.attributes}>
+              {(control) => <input {...control} value={attributesText} onChange={(e) => setAttributesText(e.target.value)} />}
+            </Field>
+            <Field label="Stock inicial" error={errors.stock}>
+              {(control) => <input {...control} type="number" inputMode="numeric" min="0" value={stock} onChange={(e) => setStock(e.target.value)} />}
+            </Field>
+          </div>
+          {serverError && (
+            <p role="alert" className="form-error m-0">
+              {serverError}
             </p>
           )}
-          <form onSubmit={handleAddVariant} className="auth-form">
-            <label htmlFor="variant-sku">SKU de la variante</label>
-            <input id="variant-sku" value={variantSku} onChange={(e) => setVariantSku(e.target.value)} required />
-
-            <label htmlFor="variant-stock">Stock inicial</label>
-            <input
-              id="variant-stock"
-              type="number"
-              min="0"
-              value={variantStock}
-              onChange={(e) => setVariantStock(e.target.value)}
-            />
-
-            <button type="submit" disabled={addingVariant}>
-              {addingVariant ? "Agregando..." : "Agregar variante"}
-            </button>
-          </form>
-        </section>
+          <div>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Agregando..." : "Agregar variante"}
+            </Button>
+          </div>
+        </form>
       )}
-    </div>
+    </Card>
   );
 }

@@ -135,10 +135,7 @@ class TransitionLabTestUseCase:
         from apps.audit.models import AuditAction
 
         if not lab_test.can_transition_to(new_status):
-            raise domain_exceptions.ConflictError(
-                f"No se puede pasar de '{lab_test.status}' a '{new_status}'.",
-                details={"from": lab_test.status, "to": new_status},
-            )
+            raise domain_exceptions.invalid_transition(LabProcessStatus, lab_test.status, new_status)
         previous_status = lab_test.status
         lab_test.status = new_status
         lab_test.save(update_fields=["status", "updated_at"])
@@ -177,9 +174,10 @@ class CollectSampleUseCase:
         from apps.services.models import Employee
 
         if lab_test.status != LabProcessStatus.SAMPLE_PENDING:
-            raise domain_exceptions.ConflictError(
-                "Solo se puede registrar la muestra de una prueba en estado "
-                f"'{LabProcessStatus.SAMPLE_PENDING}' (actual: '{lab_test.status}')."
+            raise domain_exceptions.invalid_state(
+                "Solo se puede registrar la muestra de una prueba «Esperando toma de muestra» "
+                f"(estado actual: «{domain_exceptions.status_label(LabProcessStatus, lab_test.status)}»).",
+                current=lab_test.status,
             )
 
         collected_by = None
@@ -239,9 +237,10 @@ class RecordLabResultUseCase:
         from apps.audit.models import AuditAction
 
         if lab_test.status != LabProcessStatus.PROCESSING:
-            raise domain_exceptions.ConflictError(
-                "Solo se puede registrar el resultado de una prueba en estado "
-                f"'{LabProcessStatus.PROCESSING}' (actual: '{lab_test.status}')."
+            raise domain_exceptions.invalid_state(
+                "Solo se puede registrar el resultado de una prueba «En procesamiento» "
+                f"(estado actual: «{domain_exceptions.status_label(LabProcessStatus, lab_test.status)}»).",
+                current=lab_test.status,
             )
 
         with transaction.atomic():
@@ -290,14 +289,17 @@ class ValidateLabResultUseCase:
         from apps.audit.models import AuditAction
 
         if lab_test.status != LabProcessStatus.RESULT_AVAILABLE:
-            raise domain_exceptions.ConflictError(
-                "Solo se puede validar una prueba en estado "
-                f"'{LabProcessStatus.RESULT_AVAILABLE}' (actual: '{lab_test.status}')."
+            raise domain_exceptions.invalid_state(
+                "Solo se puede validar una prueba con «Resultado disponible» "
+                f"(estado actual: «{domain_exceptions.status_label(LabProcessStatus, lab_test.status)}»).",
+                current=lab_test.status,
             )
 
         result = LabResult.objects.filter(lab_test=lab_test).first()
         if result is None:
-            raise domain_exceptions.ConflictError("La prueba no tiene un resultado registrado todavía.")
+            raise domain_exceptions.invalid_state(
+                "La prueba no tiene un resultado registrado todavía.", current=lab_test.status
+            )
 
         responsible_employee = getattr(self.actor_user, "employee_profile", None)
 

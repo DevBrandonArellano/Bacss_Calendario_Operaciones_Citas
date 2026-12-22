@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 
 import { BookAppointmentPage } from "@/features/appointments/BookAppointmentPage";
 import { CalendarPage } from "@/features/appointments/CalendarPage";
+import { AuditPage } from "@/features/audit/AuditPage";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { CustomerFormPage } from "@/features/customers/CustomerFormPage";
@@ -14,6 +15,7 @@ import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 import { PaymentsPage } from "@/features/payments/PaymentsPage";
 import { DashboardPage } from "@/features/reports/DashboardPage";
 import { ReportsPage } from "@/features/reports/ReportsPage";
+import { SchedulesPage } from "@/features/scheduling/SchedulesPage";
 import { SearchPage } from "@/features/search/SearchPage";
 import { ServiceFormPage } from "@/features/services/ServiceFormPage";
 import { ServiceListPage } from "@/features/services/ServiceListPage";
@@ -99,12 +101,14 @@ export function App() {
           <Route path="/profesionales" element={<EmployeeListPage />} />
           <Route path="/profesionales/nuevo" element={<EmployeeFormPage mode="create" />} />
           <Route path="/profesionales/:id/editar" element={<EmployeeFormPage mode="edit" />} />
+          <Route path="/horarios" element={<SchedulesPage />} />
 
           <Route path="/citas" element={<CalendarPage />} />
           <Route path="/citas/nueva" element={<BookAppointmentPage />} />
 
           <Route path="/notificaciones" element={<NotificationsPage />} />
           <Route path="/pagos" element={<PaymentsPage />} />
+          <Route path="/auditoria" element={<AuditPage />} />
 
           <Route element={<ModuleLayout moduleCode="moto" />}>
             <Route path="/motos" element={<MotorcycleListPage />} />

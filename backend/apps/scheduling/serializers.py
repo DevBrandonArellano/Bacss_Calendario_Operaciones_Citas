@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.scheduling import services as scheduling_services
 from apps.scheduling.models import AvailabilityBlock, Schedule
 
 
@@ -10,12 +11,25 @@ class ScheduleSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
     def validate(self, attrs):
-        branch = attrs.get("branch")
-        employee = attrs.get("employee")
-        if not branch and not employee:
-            raise serializers.ValidationError("Debe indicar una sucursal, un empleado, o ambos.")
-        if attrs.get("start_time") and attrs.get("end_time") and attrs["start_time"] >= attrs["end_time"]:
-            raise serializers.ValidationError("La hora de inicio debe ser anterior a la de fin.")
+        # En PATCH solo llega lo que cambia: se valida contra el estado final de la fila.
+        def final(field):
+            if field in attrs:
+                return attrs[field]
+            return getattr(self.instance, field, None) if self.instance else None
+
+        # Las reglas lanzan `core.exceptions.ValidationError`; el handler global la convierte
+        # en un 400 con el mensaje concreto (un ValidationError de DRF lo volvería genérico).
+        scheduling_services.ensure_schedule_has_owner(final("branch"), final("employee"))
+        scheduling_services.ensure_valid_time_range(final("start_time"), final("end_time"))
+        scheduling_services.ensure_no_schedule_overlap(
+            branch=final("branch"),
+            employee=final("employee"),
+            weekday=final("weekday"),
+            is_break=bool(final("is_break")),
+            start_time=final("start_time"),
+            end_time=final("end_time"),
+            exclude_id=self.instance.pk if self.instance else None,
+        )
         return attrs
 
     def create(self, validated_data):
@@ -30,8 +44,9 @@ class AvailabilityBlockSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
     def validate(self, attrs):
-        if attrs.get("start_time") and attrs.get("end_time") and attrs["start_time"] >= attrs["end_time"]:
-            raise serializers.ValidationError("La hora de inicio debe ser anterior a la de fin.")
+        start_time = attrs.get("start_time", getattr(self.instance, "start_time", None))
+        end_time = attrs.get("end_time", getattr(self.instance, "end_time", None))
+        scheduling_services.ensure_valid_time_range(start_time, end_time)
         return attrs
 
     def create(self, validated_data):

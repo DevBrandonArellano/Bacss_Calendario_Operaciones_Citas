@@ -35,9 +35,23 @@ class ProductSerializer(serializers.ModelSerializer):
 
 
 class ProductVariantSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    product_price = serializers.DecimalField(
+        source="product.price", max_digits=10, decimal_places=2, read_only=True
+    )
+
     class Meta:
         model = ProductVariant
-        fields = ["id", "product", "sku", "attributes", "stock", "price_override"]
+        fields = [
+            "id",
+            "product",
+            "product_name",
+            "product_price",
+            "sku",
+            "attributes",
+            "stock",
+            "price_override",
+        ]
         read_only_fields = ["id"]
 
     def create(self, validated_data):
@@ -72,18 +86,43 @@ class ProductLaunchSerializer(serializers.ModelSerializer):
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product_variant.product.name", read_only=True)
+    variant_sku = serializers.CharField(source="product_variant.sku", read_only=True)
+    variant_attributes = serializers.JSONField(source="product_variant.attributes", read_only=True)
+
     class Meta:
         model = OrderItem
-        fields = ["id", "product_variant", "quantity", "unit_price", "subtotal"]
+        fields = [
+            "id",
+            "product_variant",
+            "product_name",
+            "variant_sku",
+            "variant_attributes",
+            "quantity",
+            "unit_price",
+            "subtotal",
+        ]
         read_only_fields = ["id", "unit_price", "subtotal"]
 
 
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    branch_name = serializers.CharField(source="branch.name", read_only=True)
 
     class Meta:
         model = Order
-        fields = ["id", "customer", "branch", "status", "total", "ordered_at", "items"]
+        fields = [
+            "id",
+            "customer",
+            "customer_name",
+            "branch",
+            "branch_name",
+            "status",
+            "total",
+            "ordered_at",
+            "items",
+        ]
         read_only_fields = ["id", "status", "total", "ordered_at", "items"]
 
 

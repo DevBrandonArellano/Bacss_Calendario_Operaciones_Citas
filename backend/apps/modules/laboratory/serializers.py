@@ -4,11 +4,14 @@ from apps.modules.laboratory.models import LabOrder, LabResult, LabTest, Patient
 
 
 class PatientSerializer(serializers.ModelSerializer):
+    customer_name = serializers.SerializerMethodField()
+
     class Meta:
         model = Patient
         fields = [
             "id",
             "customer",
+            "customer_name",
             "first_name",
             "last_name",
             "document_number",
@@ -17,6 +20,9 @@ class PatientSerializer(serializers.ModelSerializer):
             "medical_notes",
         ]
         read_only_fields = ["id"]
+
+    def get_customer_name(self, obj) -> str | None:
+        return obj.customer.full_name if obj.customer else None
 
     def create(self, validated_data):
         # organization se toma SIEMPRE del usuario autenticado, nunca del body.
@@ -65,19 +71,39 @@ class LabResultRefSerializer(serializers.ModelSerializer):
 class LabTestSerializer(serializers.ModelSerializer):
     sample = SampleSerializer(read_only=True)
     result = LabResultRefSerializer(read_only=True)
+    patient_name = serializers.CharField(source="lab_order.patient.full_name", read_only=True)
 
     class Meta:
         model = LabTest
+        fields = ["id", "lab_order", "patient_name", "test_code", "test_name", "status", "sample", "result"]
+        read_only_fields = fields
+
+
+class LabOrderTestSerializer(LabTestSerializer):
+    """Prueba anidada en su pedido: el paciente ya está en el pedido."""
+
+    class Meta(LabTestSerializer.Meta):
         fields = ["id", "lab_order", "test_code", "test_name", "status", "sample", "result"]
         read_only_fields = fields
 
 
 class LabOrderSerializer(serializers.ModelSerializer):
-    tests = LabTestSerializer(many=True, read_only=True)
+    tests = LabOrderTestSerializer(many=True, read_only=True)
+    patient_name = serializers.CharField(source="patient.full_name", read_only=True)
+    ordering_employee_name = serializers.CharField(source="ordering_employee.full_name", read_only=True)
 
     class Meta:
         model = LabOrder
-        fields = ["id", "patient", "ordering_employee", "status", "ordered_at", "tests"]
+        fields = [
+            "id",
+            "patient",
+            "patient_name",
+            "ordering_employee",
+            "ordering_employee_name",
+            "status",
+            "ordered_at",
+            "tests",
+        ]
         read_only_fields = ["id", "status", "ordered_at", "tests"]
 
 

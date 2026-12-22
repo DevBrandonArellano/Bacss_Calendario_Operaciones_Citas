@@ -32,6 +32,9 @@ class CustomerSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
+HISTORY_APPOINTMENTS_LIMIT = 50
+
+
 class CustomerHistorySerializer(serializers.ModelSerializer):
     """Vista agregada del historial del cliente.
 
@@ -61,7 +64,17 @@ class CustomerHistorySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_appointments(self, obj) -> list:
-        return []
+        from apps.appointments.models import Appointment
+        from apps.appointments.serializers import AppointmentSerializer
+
+        # Las más recientes primero y con tope: el historial completo se consulta paginado en
+        # `/api/appointments/?customer=<id>`; aquí basta un resumen que no crezca sin límite.
+        appointments = (
+            Appointment.objects.filter(customer=obj)
+            .select_related("customer", "service", "employee", "branch")
+            .order_by("-appointment_date", "-start_time")[:HISTORY_APPOINTMENTS_LIMIT]
+        )
+        return AppointmentSerializer(appointments, many=True).data
 
     def get_payments(self, obj) -> list:
         from apps.payments.models import Payment

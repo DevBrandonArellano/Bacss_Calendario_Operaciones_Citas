@@ -138,9 +138,10 @@ class RefundPaymentUseCase:
 
     def _execute(self, payment: Payment, *, reason: str = "") -> Payment:
         if payment.status != PaymentStatus.PAID:
-            raise domain_exceptions.ConflictError(
-                f"No se puede reembolsar un pago en estado '{payment.status}'.",
-                details={"status": payment.status},
+            raise domain_exceptions.invalid_state(
+                "Solo se pueden reembolsar pagos «Pagado» (estado actual: "
+                f"«{domain_exceptions.status_label(PaymentStatus, payment.status)}»).",
+                current=payment.status,
             )
 
         with transaction.atomic():

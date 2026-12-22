@@ -11,7 +11,7 @@ import type {
 } from "@/types/moto";
 
 export async function listMotorcycles(
-  params: { page?: number; customer?: string } = {}
+  params: { page?: number; customer?: string; search?: string; ordering?: string } = {}
 ): Promise<Paginated<Motorcycle>> {
   const response = await apiClient.get<Paginated<Motorcycle>>("/modules/moto/motorcycles/", { params });
   return response.data;
@@ -59,7 +59,7 @@ export async function addMotorcycleHistory(
 }
 
 export async function listWorkOrders(
-  params: { page?: number; status?: string; motorcycle?: string } = {}
+  params: { page?: number; status?: string; motorcycle?: string; search?: string } = {}
 ): Promise<Paginated<WorkOrder>> {
   const response = await apiClient.get<Paginated<WorkOrder>>("/modules/moto/work-orders/", { params });
   return response.data;

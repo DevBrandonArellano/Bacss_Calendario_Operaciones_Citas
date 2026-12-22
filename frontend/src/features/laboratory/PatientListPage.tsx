@@ -1,85 +1,104 @@
-import { useEffect, useState } from "react";
+import { HeartPulse, Pencil, Plus } from "lucide-react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { Table, Td, Th, Tr } from "@/components/ui/Table";
+import { useAuth } from "@/features/auth/useAuth";
 import { listPatients } from "@/features/laboratory/api";
-import type { Patient } from "@/types/laboratory";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { formatDateEs, parseISODate } from "@/lib/dates";
+import { PATIENT_SEX_LABELS } from "@/types/laboratory";
 
 export function PatientListPage() {
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [count, setCount] = useState(0);
+  const { can } = useAuth();
+  const canWrite = can("laboratory:write");
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
-    listPatients({ page })
-      .then((data) => {
-        setPatients(data.results);
-        setCount(data.count);
-      })
-      .catch(() => setError("No se pudo cargar la lista de pacientes."))
-      .finally(() => setLoading(false));
-  }, [page]);
-
-  const totalPages = Math.max(1, Math.ceil(count / 20));
+  const [query, setQuery] = useState("");
+  const search = useDebouncedValue(query.trim());
+  const loader = useCallback(() => listPatients({ page, search: search || undefined }), [page, search]);
+  const [state, reload] = useAsyncResource(loader);
 
   return (
-    <div>
-      <div className="toolbar">
-        <h1>Pacientes</h1>
-        <Link to="/laboratorio/pacientes/nuevo">
-          <button type="button">Nuevo paciente</button>
-        </Link>
+    <>
+      <PageHeader
+        title="Pacientes"
+        description="Personas a las que se les toman muestras y exámenes."
+        actions={
+          canWrite && (
+            <Link to="/laboratorio/pacientes/nuevo" className={buttonStyles({ variant: "primary" })}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nuevo paciente
+            </Link>
+          )
+        }
+      />
+
+      <div className="mb-4 max-w-md">
+        <Field label="Buscar" hint="Nombre, apellido o documento.">
+          {(control) => (
+            <input
+              {...control}
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setPage(1);
+                setQuery(e.target.value);
+              }}
+            />
+          )}
+        </Field>
       </div>
 
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      {loading && <p>Cargando...</p>}
-      {!loading && patients.length === 0 && <p>No hay pacientes registrados todavía.</p>}
-
-      {!loading && patients.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Documento</th>
-              <th>Fecha de nacimiento</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {patients.map((patient) => (
-              <tr key={patient.id}>
-                <td>
-                  {patient.first_name} {patient.last_name}
-                </td>
-                <td>{patient.document_number || "—"}</td>
-                <td>{patient.birth_date ?? "—"}</td>
-                <td>
-                  <Link to={`/laboratorio/pacientes/${patient.id}/editar`}>Editar</Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <div className="pagination">
-        <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-          Anterior
-        </button>
-        <span>
-          Página {page} de {totalPages}
-        </span>
-        <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-          Siguiente
-        </button>
-      </div>
-    </div>
+      <ResourceView state={state} errorTitle="No se pudo cargar la lista de pacientes" onRetry={reload} skeletonClassName="h-64">
+        {(data) =>
+          data.results.length === 0 ? (
+            <EmptyState icon={HeartPulse} title={search ? "Ningún paciente coincide con la búsqueda." : "No hay pacientes registrados todavía."} />
+          ) : (
+            <>
+              <Table caption="Pacientes">
+                <thead>
+                  <tr>
+                    <Th>Nombre</Th>
+                    <Th>Documento</Th>
+                    <Th>Nacimiento</Th>
+                    <Th>Sexo</Th>
+                    {canWrite && <Th className="text-right">Acciones</Th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.results.map((patient) => {
+                    const name = `${patient.first_name} ${patient.last_name}`;
+                    return (
+                      <Tr key={patient.id}>
+                        <Td className="font-semibold">{name}</Td>
+                        <Td>{patient.document_number || "—"}</Td>
+                        <Td className="whitespace-nowrap">{patient.birth_date ? formatDateEs(parseISODate(patient.birth_date)) : "—"}</Td>
+                        <Td>{patient.sex ? PATIENT_SEX_LABELS[patient.sex] : "—"}</Td>
+                        {canWrite && (
+                          <Td className="text-right">
+                            <Link to={`/laboratorio/pacientes/${patient.id}/editar`} className={buttonStyles({ variant: "ghost", size: "sm" })} aria-label={`Editar ${name}`}>
+                              <Pencil className="size-4" aria-hidden="true" />
+                              Editar
+                            </Link>
+                          </Td>
+                        )}
+                      </Tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+              <Pagination page={page} count={data.count} onPageChange={setPage} itemsLabel="pacientes" />
+            </>
+          )
+        }
+      </ResourceView>
+    </>
   );
 }

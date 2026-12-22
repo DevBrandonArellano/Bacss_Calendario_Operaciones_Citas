@@ -20,6 +20,7 @@ from apps.services.models import Employee, Service, ServiceStatus
 from core import events
 from core import exceptions as domain_exceptions
 from core.context import tenant_scope
+from core.error_codes import ErrorCode
 
 
 def _add_minutes(value: time, minutes: int) -> time:
@@ -145,6 +146,7 @@ class CreateAppointmentUseCase:
             raise domain_exceptions.ConflictError(
                 "El horario seleccionado ya no está disponible.",
                 details={"employee_id": str(employee.id), "start_time": str(start_time)},
+                code=ErrorCode.SLOT_UNAVAILABLE,
             )
 
     # --- persistencia con locking + defensa de base de datos ---
@@ -183,7 +185,7 @@ class CreateAppointmentUseCase:
                 # atrapa la condición de carrera que el locking de arriba
                 # no puede cubrir cuando el conjunto bloqueado estaba vacío.
                 raise domain_exceptions.ConflictError(
-                    "El horario seleccionado ya no está disponible."
+                    "El horario seleccionado ya no está disponible.", code=ErrorCode.SLOT_UNAVAILABLE
                 ) from exc
 
 
@@ -199,10 +201,7 @@ class TransitionAppointmentUseCase:
 
     def _transition(self, appointment: Appointment, new_status: str, *, reason: str = "") -> Appointment:
         if not appointment.can_transition_to(new_status):
-            raise domain_exceptions.ConflictError(
-                f"No se puede pasar de '{appointment.status}' a '{new_status}'.",
-                details={"from": appointment.status, "to": new_status},
-            )
+            raise domain_exceptions.invalid_transition(AppointmentStatus, appointment.status, new_status)
 
         previous_status = appointment.status
         appointment.status = new_status
@@ -220,8 +219,10 @@ class TransitionAppointmentUseCase:
 
     def _reschedule(self, appointment: Appointment, *, new_date: date, new_start_time: time) -> Appointment:
         if not appointment.can_transition_to(AppointmentStatus.RESCHEDULED):
-            raise domain_exceptions.ConflictError(
-                f"No se puede reprogramar una cita en estado '{appointment.status}'."
+            raise domain_exceptions.invalid_state(
+                "No se puede reprogramar una cita "
+                f"«{domain_exceptions.status_label(AppointmentStatus, appointment.status)}».",
+                current=appointment.status,
             )
 
         organization = appointment.organization
@@ -271,9 +272,10 @@ class UpdateAppointmentNotesUseCase:
     def execute(self, appointment: Appointment, notes: str) -> Appointment:
         with tenant_scope(appointment.organization_id):
             if appointment.status not in ACTIVE_APPOINTMENT_STATUSES:
-                raise domain_exceptions.ConflictError(
-                    f"No se pueden editar las notas de una cita en estado '{appointment.status}'.",
-                    details={"status": appointment.status},
+                raise domain_exceptions.invalid_state(
+                    "No se pueden editar las notas de una cita "
+                    f"«{domain_exceptions.status_label(AppointmentStatus, appointment.status)}».",
+                    current=appointment.status,
                 )
             previous = appointment.notes
             appointment.notes = notes

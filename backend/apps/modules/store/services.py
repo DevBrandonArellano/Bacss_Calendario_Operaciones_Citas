@@ -23,6 +23,7 @@ from apps.modules.store.models import (
 from core import events
 from core import exceptions as domain_exceptions
 from core.context import tenant_scope
+from core.error_codes import ErrorCode
 
 
 def _audit(*, action: str, entity_type: str, entity_id: str, organization, actor_user, changes: dict) -> None:
@@ -98,8 +99,10 @@ class CreateOrderUseCase:
             variant = variants[variant_id]
             if variant.stock < quantity:
                 raise domain_exceptions.ConflictError(
-                    f"Stock insuficiente para '{variant.sku}': "
-                    f"disponible {variant.stock}, solicitado {quantity}."
+                    f"Stock insuficiente para «{variant.sku}»: "
+                    f"disponible {variant.stock}, solicitado {quantity}.",
+                    details={"sku": variant.sku, "available": variant.stock, "requested": quantity},
+                    code=ErrorCode.INSUFFICIENT_STOCK,
                 )
 
         with transaction.atomic():
@@ -144,10 +147,7 @@ class TransitionOrderUseCase:
         from apps.audit.models import AuditAction
 
         if not order.can_transition_to(new_status):
-            raise domain_exceptions.ConflictError(
-                f"No se puede pasar de '{order.status}' a '{new_status}'.",
-                details={"from": order.status, "to": new_status},
-            )
+            raise domain_exceptions.invalid_transition(OrderStatus, order.status, new_status)
 
         previous_status = order.status
         with transaction.atomic():

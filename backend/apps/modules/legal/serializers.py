@@ -4,14 +4,19 @@ from apps.modules.legal.models import CaseEvent, CaseTask, Hearing, LegalCase, L
 
 
 class LegalCaseSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    responsible_lawyer_name = serializers.CharField(source="responsible_lawyer.full_name", read_only=True)
+
     class Meta:
         model = LegalCase
         fields = [
             "id",
             "case_number",
             "customer",
+            "customer_name",
             "case_type",
             "responsible_lawyer",
+            "responsible_lawyer_name",
             "status",
             "opened_at",
             "closed_at",
@@ -35,6 +40,8 @@ class TransitionLegalCaseSerializer(serializers.Serializer):
 
 
 class CaseEventSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.SerializerMethodField()
+
     class Meta:
         model = CaseEvent
         fields = [
@@ -44,9 +51,13 @@ class CaseEventSerializer(serializers.ModelSerializer):
             "event_type",
             "description",
             "created_by_user",
+            "created_by_name",
             "created_at",
         ]
         read_only_fields = ["id", "legal_case", "created_by_user", "created_at"]
+
+    def get_created_by_name(self, event: CaseEvent) -> str | None:
+        return event.created_by_user.full_name if event.created_by_user else None
 
 
 class HearingSerializer(serializers.ModelSerializer):

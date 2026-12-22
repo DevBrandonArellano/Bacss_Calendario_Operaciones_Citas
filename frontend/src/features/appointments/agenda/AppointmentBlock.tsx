@@ -1,6 +1,6 @@
 import { describeAppointment, shortTime } from "@/features/appointments/agenda/describeAppointment";
 import { APPOINTMENT_STATUS_STYLE } from "@/features/appointments/status";
-import type { PositionedBlock } from "@/features/appointments/agenda/timeGrid";
+import { pxToRem, type PositionedBlock } from "@/features/appointments/agenda/timeGrid";
 import { cn } from "@/lib/cn";
 import type { Appointment } from "@/types/appointment";
 
@@ -41,8 +41,8 @@ export function AppointmentBlock({ block, selected, showEmployee, onSelect }: Ap
         selected && "ring-2 ring-brand ring-offset-1 ring-offset-surface"
       )}
       style={{
-        top,
-        height: height - 2,
+        top: pxToRem(top),
+        height: pxToRem(height - 2),
         left: `${lane * laneWidth + 0.5}%`,
         width: `${laneWidth - LANE_GAP_PERCENT}%`,
       }}

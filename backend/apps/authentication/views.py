@@ -2,13 +2,14 @@ import logging
 
 from django.conf import settings
 from django.core.mail import send_mail
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.audit.models import AuditAction
-from apps.audit.services import log_action
+from apps.audit.services import client_ip, log_action
 from apps.authentication.serializers import (
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -20,10 +21,6 @@ from apps.users.models import User
 from apps.users.serializers import UserSerializer
 
 logger = logging.getLogger("app")
-
-
-def _client_ip(request) -> str | None:
-    return request.META.get("REMOTE_ADDR")
 
 
 class RegisterView(APIView):
@@ -48,7 +45,11 @@ class LoginView(TokenObtainPairView):
     throttle_scope = "auth"
 
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
+        try:
+            response = super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            self._audit_failed_login(request)
+            raise
         if response.status_code == 200:
             email = request.data.get("email")
             user = User.objects.filter(email__iexact=email).first()
@@ -57,11 +58,32 @@ class LoginView(TokenObtainPairView):
                     action=AuditAction.LOGIN,
                     entity_type="User",
                     entity_id=str(user.id),
+                    entity_label=user.email,
                     organization=user.organization,
                     user=user,
-                    ip_address=_client_ip(request),
+                    ip_address=client_ip(request),
                 )
         return response
+
+    @staticmethod
+    def _audit_failed_login(request) -> None:
+        """Intento fallido (detección de fuerza bruta, ISO 27001 A.8.15/A.8.16).
+
+        Se guarda el email intentado, nunca la contraseña. Si el email es de una cuenta
+        real, el evento queda en la auditoría de su empresa; si no, como evento de plataforma.
+        """
+        email = str(request.data.get("email", ""))[:254]
+        user = User.objects.filter(email__iexact=email).first() if email else None
+        log_action(
+            action=AuditAction.LOGIN_FAILED,
+            entity_type="User",
+            entity_id=str(user.id) if user else "",
+            entity_label=email,
+            organization=user.organization if user else None,
+            user=None,
+            changes={"email": email},
+            ip_address=client_ip(request),
+        )
 
 
 class RefreshView(TokenRefreshView):
@@ -99,9 +121,10 @@ class LogoutView(APIView):
                 action=AuditAction.LOGOUT,
                 entity_type="User",
                 entity_id=str(user.id),
+                entity_label=user.email,
                 organization=user.organization,
                 user=user,
-                ip_address=_client_ip(request),
+                ip_address=client_ip(request),
             )
         return Response(status=204)
 
@@ -139,5 +162,16 @@ class PasswordResetConfirmView(APIView):
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        user = serializer.save()
+        if isinstance(user, User):
+            log_action(
+                action=AuditAction.UPDATE,
+                entity_type="User",
+                entity_id=str(user.id),
+                entity_label=user.email,
+                organization=user.organization,
+                user=user,
+                changes={"password_reset": True},
+                ip_address=client_ip(request),
+            )
         return Response({"detail": "Contraseña actualizada."}, status=200)

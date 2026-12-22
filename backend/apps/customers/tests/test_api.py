@@ -149,3 +149,67 @@ def test_professional_cannot_create_customer(api_client, organization, make_user
     )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+def _appointment(organization, customer, day, **overrides):
+    from datetime import time
+
+    from apps.appointments.models import Appointment, AppointmentStatus
+    from apps.branches.models import Branch
+    from apps.services.models import Employee, Service
+
+    branch = Branch.all_objects.create(organization=organization, name=f"Sucursal {day}")
+    service, _ = Service.all_objects.get_or_create(
+        organization=organization, name="Corte", defaults={"duration_minutes": 30, "price": "10"}
+    )
+    employee = Employee.all_objects.create(
+        organization=organization, branch=branch, first_name="Ana", last_name="Prof"
+    )
+    fields = {
+        "organization": organization,
+        "branch": branch,
+        "customer": customer,
+        "service": service,
+        "employee": employee,
+        "appointment_date": day,
+        "start_time": time(10, 0),
+        "end_time": time(10, 30),
+        "duration_minutes": 30,
+        "price": "10.00",
+        "status": AppointmentStatus.COMPLETED,
+    }
+    fields.update(overrides)
+    return Appointment.all_objects.create(**fields)
+
+
+def test_history_lists_customer_appointments_newest_first_with_names(auth_client, organization):
+    """Regresión: el historial devolvía siempre `appointments: []` (placeholder de la Fase 3)."""
+    from datetime import date
+
+    customer = Customer.all_objects.create(organization=organization, first_name="Ana", last_name="Perez")
+    other = Customer.all_objects.create(organization=organization, first_name="Luis", last_name="Otro")
+    older = _appointment(organization, customer, date(2026, 11, 2))
+    newer = _appointment(organization, customer, date(2026, 12, 1))
+    _appointment(organization, other, date(2026, 12, 5))
+
+    response = auth_client.get(reverse("customer-history", args=[customer.id]))
+
+    assert response.status_code == status.HTTP_200_OK
+    assert [a["id"] for a in response.data["appointments"]] == [str(newer.id), str(older.id)]
+    first = response.data["appointments"][0]
+    assert first["service_name"] == "Corte"
+    assert first["employee_name"] == "Ana Prof"
+
+
+def test_history_appointments_are_capped(auth_client, organization):
+    from datetime import date, timedelta
+
+    from apps.customers.serializers import HISTORY_APPOINTMENTS_LIMIT
+
+    customer = Customer.all_objects.create(organization=organization, first_name="Ana", last_name="Perez")
+    for offset in range(HISTORY_APPOINTMENTS_LIMIT + 2):
+        _appointment(organization, customer, date(2026, 1, 1) + timedelta(days=offset))
+
+    response = auth_client.get(reverse("customer-history", args=[customer.id]))
+
+    assert len(response.data["appointments"]) == HISTORY_APPOINTMENTS_LIMIT

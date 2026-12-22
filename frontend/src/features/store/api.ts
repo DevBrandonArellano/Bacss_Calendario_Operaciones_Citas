@@ -11,7 +11,7 @@ import type {
 } from "@/types/store";
 
 export async function listProducts(
-  params: { page?: number; status?: string; category?: string } = {}
+  params: { page?: number; status?: string; category?: string; search?: string } = {}
 ): Promise<Paginated<Product>> {
   const response = await apiClient.get<Paginated<Product>>("/modules/store/products/", { params });
   return response.data;
@@ -33,7 +33,7 @@ export async function updateProduct(id: string, payload: Partial<ProductInput>):
 }
 
 export async function listProductVariants(
-  params: { page?: number; product?: string } = {}
+  params: { page?: number; product?: string; search?: string } = {}
 ): Promise<Paginated<ProductVariant>> {
   const response = await apiClient.get<Paginated<ProductVariant>>("/modules/store/product-variants/", {
     params,
@@ -49,7 +49,7 @@ export async function createProductVariant(
 }
 
 export async function listOrders(
-  params: { page?: number; status?: string; customer?: string } = {}
+  params: { page?: number; status?: string; customer?: string; search?: string } = {}
 ): Promise<Paginated<Order>> {
   const response = await apiClient.get<Paginated<Order>>("/modules/store/orders/", { params });
   return response.data;

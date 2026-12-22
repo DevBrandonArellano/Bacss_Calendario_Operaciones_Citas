@@ -1,10 +1,11 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
-from rest_framework.filters import OrderingFilter
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveModelMixin
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.modules.laboratory.models import LabOrder, LabResult, LabTest, Patient, Sample
 from apps.modules.laboratory.serializers import (
     CollectSampleSerializer,
@@ -33,11 +34,12 @@ from core.permissions import HasPermission, ModuleActiveRequired
 MODULE_CODE = "laboratory"
 
 
-class PatientViewSet(ModelViewSet):
+class PatientViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = PatientSerializer
     queryset = Patient.objects.all()
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = {"document_number": ["exact"]}
+    search_fields = ["first_name", "last_name", "document_number"]
     ordering_fields = ["last_name", "first_name"]
     ordering = ["last_name", "first_name"]
 
@@ -48,7 +50,7 @@ class PatientViewSet(ModelViewSet):
         return [module_check, HasPermission("laboratory:read")]
 
     def get_queryset(self):
-        return Patient.objects.all()
+        return Patient.objects.select_related("customer")
 
 
 class LabOrderViewSet(CreateModelMixin, RetrieveModelMixin, ListModelMixin, GenericViewSet):
@@ -66,7 +68,9 @@ class LabOrderViewSet(CreateModelMixin, RetrieveModelMixin, ListModelMixin, Gene
         return [module_check, HasPermission("laboratory:read")]
 
     def get_queryset(self):
-        return LabOrder.objects.prefetch_related("tests", "tests__sample", "tests__result").all()
+        return LabOrder.objects.select_related("patient", "ordering_employee").prefetch_related(
+            "tests", "tests__sample", "tests__result"
+        )
 
     def create(self, request, *args, **kwargs):
         payload = CreateLabOrderSerializer(data=request.data)
@@ -99,7 +103,7 @@ class LabTestViewSet(RetrieveModelMixin, ListModelMixin, GenericViewSet):
         return [module_check, HasPermission("laboratory:read")]
 
     def get_queryset(self):
-        return LabTest.objects.select_related("sample", "result").all()
+        return LabTest.objects.select_related("sample", "result", "lab_order__patient")
 
     @action(detail=True, methods=["post"])
     def transition(self, request, pk=None):

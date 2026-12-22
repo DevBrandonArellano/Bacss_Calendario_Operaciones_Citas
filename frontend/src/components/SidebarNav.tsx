@@ -12,7 +12,7 @@ interface SidebarNavProps {
 function linkClassName(collapsed: boolean) {
   return ({ isActive }: { isActive: boolean }): string =>
     cn(
-      "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-subtle",
+      "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-subtle pointer-coarse:py-3",
       collapsed && "lg:justify-center lg:px-0",
       // El estado activo no depende solo del color: fondo + negrita + barra lateral (WCAG 1.4.1).
       isActive && "bg-brand-soft font-bold shadow-[inset_3px_0_0_var(--color-primary)]"

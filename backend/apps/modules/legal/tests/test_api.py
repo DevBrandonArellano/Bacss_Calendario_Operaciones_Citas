@@ -180,3 +180,36 @@ class TestHearingAndCaseTaskScoping:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.data["results"] == []
+
+
+class TestListadosLegibles:
+    def test_caso_incluye_cliente_y_abogado_sin_n_mas_1(
+        self, auth_client, legal_active, organization, customer, lawyer, django_assert_max_num_queries
+    ):
+        for number in range(3):
+            LegalCase.all_objects.create(
+                organization=organization,
+                case_number=f"CASE-{number}",
+                customer=customer,
+                case_type="Civil",
+                responsible_lawyer=lawyer,
+            )
+
+        with django_assert_max_num_queries(10):
+            response = auth_client.get(reverse("legal-case-list"))
+
+        first = response.data["results"][0]
+        assert first["customer_name"] == "Rosa Salinas"
+        assert first["responsible_lawyer_name"] == "Marco Abogado"
+
+    @pytest.mark.parametrize(("query", "found"), [("case-001", True), ("salinas", True), ("zzz", False)])
+    def test_busca_casos_por_numero_o_cliente(self, auth_client, legal_active, legal_case, query, found):
+        response = auth_client.get(reverse("legal-case-list"), {"search": query})
+        assert bool(response.data["results"]) is found
+
+    def test_evento_incluye_quien_lo_registro(self, auth_client, legal_active, legal_case, org_admin_user):
+        auth_client.post(reverse("legal-case-events", args=[legal_case.id]), {"event_type": "Llamada"})
+
+        events = auth_client.get(reverse("legal-case-events", args=[legal_case.id])).data["results"]
+
+        assert events[0]["created_by_name"] == org_admin_user.full_name

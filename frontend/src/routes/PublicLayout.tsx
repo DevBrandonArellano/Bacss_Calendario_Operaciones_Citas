@@ -16,7 +16,7 @@ export function PublicLayout() {
   }, [pathname, hash]);
 
   return (
-    <div className="min-h-screen bg-page text-ink">
+    <div className="min-h-dvh bg-page text-ink">
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2"

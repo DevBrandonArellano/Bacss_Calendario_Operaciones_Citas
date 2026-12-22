@@ -1,6 +1,8 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from core.exception_handler import api_endpoint_not_found
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -28,4 +30,6 @@ urlpatterns = [
     path("api/reports/", include("apps.reports.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    # Siempre al final: cualquier otra ruta /api/.../ responde 404 en el formato JSON uniforme.
+    re_path(r"^api/.*/$", api_endpoint_not_found),
 ]

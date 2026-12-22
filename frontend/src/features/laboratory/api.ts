@@ -12,7 +12,7 @@ import type {
 } from "@/types/laboratory";
 
 export async function listPatients(
-  params: { page?: number; document_number?: string } = {}
+  params: { page?: number; document_number?: string; search?: string } = {}
 ): Promise<Paginated<Patient>> {
   const response = await apiClient.get<Paginated<Patient>>("/modules/laboratory/patients/", { params });
   return response.data;

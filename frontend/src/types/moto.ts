@@ -31,6 +31,8 @@ export const VALID_WORK_ORDER_TRANSITIONS: Record<WorkOrderStatus, WorkOrderStat
 export interface Motorcycle {
   id: string;
   customer: string;
+  /** Solo lectura (lo calcula el backend). */
+  customer_name: string;
   plate: string;
   brand: string;
   model: string;
@@ -43,7 +45,7 @@ export interface Motorcycle {
   notes: string;
 }
 
-export type MotorcycleInput = Omit<Motorcycle, "id">;
+export type MotorcycleInput = Omit<Motorcycle, "id" | "customer_name">;
 
 export interface VehicleHistoryEntry {
   id: string;
@@ -79,6 +81,10 @@ export interface WorkOrderItem {
 export interface WorkOrder {
   id: string;
   motorcycle: string;
+  motorcycle_plate: string;
+  /** «Marca Modelo». */
+  motorcycle_label: string;
+  customer_name: string;
   appointment: string | null;
   status: WorkOrderStatus;
   total: string;

@@ -3,7 +3,7 @@ import type { Paginated } from "@/types/api";
 import type { CaseEvent, CaseTask, Hearing, LegalCase, LegalCaseStatus } from "@/types/legal";
 
 export async function listLegalCases(
-  params: { page?: number; status?: string } = {}
+  params: { page?: number; status?: string; search?: string } = {}
 ): Promise<Paginated<LegalCase>> {
   const response = await apiClient.get<Paginated<LegalCase>>("/modules/legal/cases/", { params });
   return response.data;

@@ -11,11 +11,14 @@ from apps.modules.moto.models import (
 
 
 class MotorcycleSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+
     class Meta:
         model = Motorcycle
         fields = [
             "id",
             "customer",
+            "customer_name",
             "plate",
             "brand",
             "model",
@@ -64,12 +67,18 @@ class WorkOrderItemSerializer(serializers.ModelSerializer):
 
 class WorkOrderSerializer(serializers.ModelSerializer):
     items = WorkOrderItemSerializer(many=True, read_only=True)
+    motorcycle_plate = serializers.CharField(source="motorcycle.plate", read_only=True)
+    motorcycle_label = serializers.SerializerMethodField()
+    customer_name = serializers.CharField(source="motorcycle.customer.full_name", read_only=True)
 
     class Meta:
         model = WorkOrder
         fields = [
             "id",
             "motorcycle",
+            "motorcycle_plate",
+            "motorcycle_label",
+            "customer_name",
             "appointment",
             "status",
             "total",
@@ -79,6 +88,9 @@ class WorkOrderSerializer(serializers.ModelSerializer):
             "items",
         ]
         read_only_fields = ["id", "status", "total", "received_at", "delivered_at", "items"]
+
+    def get_motorcycle_label(self, obj) -> str:
+        return f"{obj.motorcycle.brand} {obj.motorcycle.model}".strip()
 
 
 class CreateWorkOrderSerializer(serializers.Serializer):

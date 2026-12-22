@@ -5,13 +5,14 @@ from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.customers.filters import CustomerFilter
 from apps.customers.models import Customer
 from apps.customers.serializers import CustomerHistorySerializer, CustomerSerializer
 from core.permissions import HasPermission
 
 
-class CustomerViewSet(ModelViewSet):
+class CustomerViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = CustomerSerializer
     queryset = Customer.objects.all()
     filterset_class = CustomerFilter

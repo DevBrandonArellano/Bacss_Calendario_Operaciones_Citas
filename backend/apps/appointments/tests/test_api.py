@@ -52,7 +52,7 @@ def test_create_appointment_conflict_returns_409(auth_client, customer, service,
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
-    assert response.data["code"] == "conflict"
+    assert response.data["code"] == "slot_unavailable"
 
 
 def test_list_appointments_never_returns_other_organization_data(

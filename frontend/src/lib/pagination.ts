@@ -2,6 +2,13 @@ import type { Paginated } from "@/types/api";
 
 /** Tamaño máximo de página que acepta el backend (`core/pagination.py`). */
 export const MAX_PAGE_SIZE = 100;
+
+/** Tamaño de página por defecto del backend (`REST_FRAMEWORK.PAGE_SIZE`). */
+export const DEFAULT_PAGE_SIZE = 20;
+
+export function totalPages(count: number, pageSize: number = DEFAULT_PAGE_SIZE): number {
+  return Math.max(1, Math.ceil(count / pageSize));
+}
 const DEFAULT_MAX_PAGES = 10;
 
 export interface AllPagesResult<T> {

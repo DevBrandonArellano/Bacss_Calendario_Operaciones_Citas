@@ -101,10 +101,7 @@ class TransitionLegalCaseUseCase:
         from apps.audit.models import AuditAction
 
         if not legal_case.can_transition_to(new_status):
-            raise domain_exceptions.ConflictError(
-                f"No se puede pasar de '{legal_case.status}' a '{new_status}'.",
-                details={"from": legal_case.status, "to": new_status},
-            )
+            raise domain_exceptions.invalid_transition(LegalCaseStatus, legal_case.status, new_status)
 
         previous_status = legal_case.status
         legal_case.status = new_status

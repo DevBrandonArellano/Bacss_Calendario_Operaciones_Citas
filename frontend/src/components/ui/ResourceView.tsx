@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { AsyncState } from "@/hooks/useAsyncResource";
 import { cn } from "@/lib/cn";
+import { describeLoadError } from "@/lib/errors";
 
 interface ResourceViewProps<T> {
   state: AsyncState<T>;
@@ -37,7 +38,7 @@ export function ResourceView<T>({ state, errorTitle, onRetry, skeletonClassName,
         tone="error"
         icon={AlertTriangle}
         title={errorTitle}
-        description="Comprueba tu conexión e inténtalo de nuevo."
+        description={describeLoadError(state.error)}
         actions={
           <Button size="sm" onClick={onRetry}>
             Reintentar

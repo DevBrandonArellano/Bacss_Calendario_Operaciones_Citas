@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/api/client";
 import { OrderDetailPage } from "@/features/store/OrderDetailPage";
+import { renderWithApp } from "@/test-support/renderWithApp";
 
 vi.mock("@/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -13,7 +13,9 @@ vi.mock("@/api/client", () => ({
 const ORDER = {
   id: "order-1",
   customer: "cust-1",
+  customer_name: "Ana Torres",
   branch: "branch-1",
+  branch_name: "Sede Principal",
   status: "pending",
   total: "40.00",
   ordered_at: "2026-01-01T10:00:00Z",
@@ -21,13 +23,11 @@ const ORDER = {
 };
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/tienda/pedidos/order-1"]}>
-      <Routes>
-        <Route path="/tienda/pedidos/:id" element={<OrderDetailPage />} />
-      </Routes>
-    </MemoryRouter>
-  );
+  return renderWithApp(<OrderDetailPage />, {
+    route: "/tienda/pedidos/order-1",
+    path: "/tienda/pedidos/:id",
+    permissions: ["store:read", "store:write"],
+  });
 }
 
 describe("OrderDetailPage", () => {

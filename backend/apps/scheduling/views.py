@@ -2,6 +2,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.scheduling.engine import get_available_slots
 from apps.scheduling.models import AvailabilityBlock, Schedule
 from apps.scheduling.serializers import (
@@ -15,9 +16,15 @@ from core import exceptions as domain_exceptions
 from core.permissions import HasPermission
 
 
-class ScheduleViewSet(ModelViewSet):
+class ScheduleViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = ScheduleSerializer
     queryset = Schedule.objects.all()
+    filterset_fields = {
+        "branch": ["exact", "isnull"],
+        "employee": ["exact", "isnull"],
+        "weekday": ["exact"],
+        "is_break": ["exact"],
+    }
 
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):
@@ -28,9 +35,15 @@ class ScheduleViewSet(ModelViewSet):
         return Schedule.objects.all()
 
 
-class AvailabilityBlockViewSet(ModelViewSet):
+class AvailabilityBlockViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = AvailabilityBlockSerializer
     queryset = AvailabilityBlock.objects.all()
+    filterset_fields = {
+        "branch": ["exact", "isnull"],
+        "employee": ["exact", "isnull"],
+        "date": ["exact", "gte", "lte"],
+        "reason": ["exact"],
+    }
 
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):

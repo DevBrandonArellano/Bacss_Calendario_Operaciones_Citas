@@ -17,6 +17,8 @@ export interface ListAppointmentsParams {
   status?: string;
   /** Lista de estados separados por coma, p. ej. «pending,confirmed». */
   status__in?: string;
+  /** Campo de orden del backend, p. ej. «-appointment_date». */
+  ordering?: string;
   page?: number;
   page_size?: number;
 }

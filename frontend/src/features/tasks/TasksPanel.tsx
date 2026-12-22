@@ -1,124 +1,133 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { type FormEvent, useCallback, useState } from "react";
 
-import { ApiError } from "@/api/client";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { useAuth } from "@/features/auth/useAuth";
 import { createTask, listTasks, updateTaskStatus } from "@/features/tasks/api";
-import { TASK_STATUS_LABELS } from "@/types/task";
-import type { Task, TaskOwnerType } from "@/types/task";
+import { isOpen, isOverdue } from "@/features/tasks/taskRules";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { cn } from "@/lib/cn";
+import { formatDateEs, parseISODate } from "@/lib/dates";
+import { errorMessage } from "@/lib/errors";
+import { OWNER_WRITE_PERMISSION } from "@/lib/ownerPermissions";
+import { TASK_STATUS_LABELS, type Task, type TaskOwnerType } from "@/types/task";
 
 interface TasksPanelProps {
   ownerType: TaskOwnerType;
   ownerId: string;
 }
 
+/** Tareas de seguimiento de un registro: listado, alta y completar si hay permiso. */
 export function TasksPanel({ ownerType, ownerId }: TasksPanelProps) {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { can } = useAuth();
+  const canWrite = can(OWNER_WRITE_PERMISSION[ownerType]);
+  const loader = useCallback(() => listTasks(ownerType, ownerId), [ownerType, ownerId]);
+  const [state, reload] = useAsyncResource(loader);
 
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const [creating, setCreating] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await listTasks(ownerType, ownerId);
-      setTasks(data.results);
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo cargar la lista de tareas.";
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [ownerType, ownerId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const titleError = submitted && !title.trim() ? "Escribe qué hay que hacer." : null;
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
-    if (!title) return;
+    setSubmitted(true);
+    if (!title.trim() || creating) return;
     setCreating(true);
-    setError(null);
+    setActionError(null);
     try {
-      await createTask({ owner_type: ownerType, owner_id: ownerId, title, due_date: dueDate || null });
+      await createTask({ owner_type: ownerType, owner_id: ownerId, title: title.trim(), due_date: dueDate || null });
       setTitle("");
       setDueDate("");
-      await load();
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : "No se pudo agregar la tarea.";
-      setError(message);
+      setSubmitted(false);
+      reload();
+    } catch (error) {
+      setActionError(errorMessage(error, "No se pudo agregar la tarea."));
     } finally {
       setCreating(false);
     }
   }
 
   async function handleComplete(task: Task) {
+    setBusyId(task.id);
+    setActionError(null);
     try {
       await updateTaskStatus(task.id, "completed");
-      await load();
-    } catch {
-      setError("No se pudo actualizar la tarea.");
+      reload();
+    } catch (error) {
+      setActionError(errorMessage(error, "No se pudo actualizar la tarea."));
+    } finally {
+      setBusyId(null);
     }
   }
 
   return (
-    <div>
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
+    <div className="flex flex-col gap-4">
+      <ResourceView state={state} errorTitle="No se pudo cargar la lista de tareas" onRetry={reload} skeletonClassName="h-20">
+        {(data) =>
+          data.results.length === 0 ? (
+            <p className="m-0 text-sm text-muted">Sin tareas todavía.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
+              {data.results.map((task) => {
+                const overdue = isOverdue(task);
+                return (
+                  <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                    <span className="min-w-0">
+                      <span className={cn("block text-sm font-medium", isOpen(task) ? "text-ink" : "text-muted line-through")}>{task.title}</span>
+                      <span className="block text-xs text-muted">
+                        {TASK_STATUS_LABELS[task.status]}
+                        {task.due_date && (
+                          <>
+                            {" · "}
+                            <span className={overdue ? "font-semibold text-negative" : undefined}>
+                              {overdue ? "Venció el " : "Vence el "}
+                              {formatDateEs(parseISODate(task.due_date))}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    {canWrite && isOpen(task) && (
+                      <Button size="sm" variant="ghost" disabled={busyId === task.id} onClick={() => void handleComplete(task)} aria-label={`Marcar completada: ${task.title}`}>
+                        <CheckCircle2 className="size-4" aria-hidden="true" />
+                        Completar
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        }
+      </ResourceView>
+
+      {actionError && (
+        <p role="alert" className="form-error m-0">
+          {actionError}
         </p>
       )}
-      {loading && <p>Cargando...</p>}
-      {!loading && tasks.length === 0 && <p>Sin tareas todavía.</p>}
 
-      {!loading && tasks.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Título</th>
-              <th>Vence</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((task) => (
-              <tr key={task.id}>
-                <td>{task.title}</td>
-                <td>{task.due_date ?? "—"}</td>
-                <td>{TASK_STATUS_LABELS[task.status]}</td>
-                <td>
-                  {task.status !== "completed" && task.status !== "cancelled" && (
-                    <button type="button" onClick={() => handleComplete(task)}>
-                      Marcar completada
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {canWrite && (
+        <form onSubmit={handleCreate} noValidate aria-label="Nueva tarea" className="flex flex-col gap-3 border-t border-line pt-4">
+          <Field label="Título" error={titleError}>
+            {(control) => <input {...control} required value={title} onChange={(e) => setTitle(e.target.value)} />}
+          </Field>
+          <Field label="Fecha límite (opcional)">
+            {(control) => <input {...control} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />}
+          </Field>
+          <div>
+            <Button type="submit" disabled={creating}>
+              {creating ? "Agregando..." : "Agregar tarea"}
+            </Button>
+          </div>
+        </form>
       )}
-
-      <form onSubmit={handleCreate} className="auth-form">
-        <label htmlFor={`task-title-${ownerId}`}>Título</label>
-        <input id={`task-title-${ownerId}`} value={title} onChange={(e) => setTitle(e.target.value)} required />
-
-        <label htmlFor={`task-due-${ownerId}`}>Fecha límite</label>
-        <input
-          id={`task-due-${ownerId}`}
-          type="date"
-          value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-        />
-
-        <button type="submit" disabled={creating}>
-          {creating ? "Agregando..." : "Agregar tarea"}
-        </button>
-      </form>
     </div>
   );
 }

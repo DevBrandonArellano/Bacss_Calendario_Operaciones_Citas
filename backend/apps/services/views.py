@@ -4,6 +4,7 @@ from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from apps.audit.mixins import AuditedModelMixin
 from apps.services.filters import EmployeeFilter, ServiceFilter
 from apps.services.models import Employee, Service
 from apps.services.serializers import (
@@ -14,7 +15,7 @@ from apps.services.serializers import (
 from core.permissions import HasPermission
 
 
-class ServiceViewSet(ModelViewSet):
+class ServiceViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = ServiceSerializer
     queryset = Service.objects.all()
     filterset_class = ServiceFilter
@@ -31,7 +32,7 @@ class ServiceViewSet(ModelViewSet):
         return Service.objects.all()
 
 
-class EmployeeViewSet(ModelViewSet):
+class EmployeeViewSet(AuditedModelMixin, ModelViewSet):
     serializer_class = EmployeeSerializer
     queryset = Employee.objects.all()
     filterset_class = EmployeeFilter

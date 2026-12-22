@@ -89,3 +89,18 @@ class TestGlobalSearch:
         response = auth_client.get(reverse("global-search"), {"q": "Ajenisimo"})
 
         assert response.data["results"] == []
+
+
+def test_resultado_de_cita_incluye_la_fecha_para_abrirla_en_la_agenda(auth_client, organization):
+    from datetime import date
+
+    from apps.customers.tests.test_api import _appointment
+
+    customer = Customer.all_objects.create(organization=organization, first_name="Zoila", last_name="Ruiz")
+    appointment = _appointment(organization, customer, date(2026, 12, 21))
+
+    response = auth_client.get(reverse("global-search"), {"q": "Zoila"})
+
+    cita = next(item for item in response.data["results"] if item["type"] == "appointment")
+    assert cita["id"] == str(appointment.id)
+    assert cita["date"] == "2026-12-21"

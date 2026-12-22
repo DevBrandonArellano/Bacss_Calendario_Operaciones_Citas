@@ -57,7 +57,12 @@ export function BookAppointmentPage() {
 
   // Valores precargados desde la Agenda (clic en un hueco libre) o desde otras pantallas.
   const [prefillTime, setPrefillTime] = useState(searchParams.get("time") ?? "");
-  const [customer, setCustomer] = useState<PickedCustomer | null>(null);
+  const [customer, setCustomer] = useState<PickedCustomer | null>(() => {
+    // Desde el historial de un cliente: el backend vuelve a validar que el cliente exista y sea de la empresa.
+    const id = searchParams.get("customer");
+    const label = searchParams.get("customerName");
+    return id && label ? { id, label } : null;
+  });
   const [branchId, setBranchId] = useState("");
   const [serviceId, setServiceId] = useState(searchParams.get("service") ?? "");
   const [employeeId, setEmployeeId] = useState(searchParams.get("employee") ?? ANY_EMPLOYEE);
@@ -182,7 +187,7 @@ export function BookAppointmentPage() {
       <div className="grid grid-cols-12 gap-6">
         <div className="col-span-12 flex flex-col gap-6 lg:col-span-8">
           <Section title="1. Cliente">
-            <CustomerPicker value={customer} error={errors.customer} canRegister={can("customers:write")} onChange={setCustomer} />
+            <CustomerPicker value={customer} error={errors.customer} canRegister={can("customers:write")} onChange={setCustomer} hideLabel />
           </Section>
 
           <Section title="2. Servicio" description="El servicio determina la duración y qué profesionales pueden atender.">

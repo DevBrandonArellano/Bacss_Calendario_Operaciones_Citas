@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
   PIXELS_PER_MINUTE,
   computeVisibleHours,
   layoutColumn,
+  layoutScale,
   minutesAtOffset,
+  pxToRem,
   minutesOfDay,
   nonWorkingSegments,
   workingSegments,
@@ -167,5 +169,23 @@ describe("minutesAtOffset", () => {
   it("nunca sale de la ventana visible", () => {
     expect(minutesAtOffset(-50, window)).toBe(8 * 60);
     expect(minutesAtOffset(100000, window)).toBe(17 * 60 + 30);
+  });
+});
+
+describe("escala de la rejilla con la fuente raíz", () => {
+  afterEach(() => {
+    document.documentElement.style.fontSize = "";
+  });
+
+  it("expresa las medidas de diseño en rem para que crezcan con la pantalla", () => {
+    expect(pxToRem(36)).toBe("2.25rem");
+    expect(pxToRem(0)).toBe("0rem");
+  });
+
+  it("lee el factor de escala de la fuente raíz (16 px = 1)", () => {
+    document.documentElement.style.fontSize = "24px";
+    expect(layoutScale()).toBe(1.5);
+    document.documentElement.style.fontSize = "";
+    expect(layoutScale()).toBe(1);
   });
 });

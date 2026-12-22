@@ -55,3 +55,22 @@ Todo defecto encontrado (en desarrollo, revisión o en la auditoría de Fase 13)
 - **Backend (pytest, contra PostgreSQL real):** nombres en la lista de citas sin N+1, filtros, edición de notas con auditoría y aislamiento multiempresa, `GET /users/me/`, filtro de no leídas, «hoy» según la zona horaria de la empresa.
 - **Accesibilidad:** axe-core (WCAG 2.0/2.1 A y AA) con Edge headless sobre las pantallas principales en claro y oscuro. Manual, no automatizado en el CI.
 - **Extremo a extremo:** guion con Puppeteer + Edge contra el backend real (crear cita desde el formulario, editar notas, reprogramar, cancelar, teclado y filtros). Manual, no automatizado en el CI; se recomienda adoptar Playwright en la Fase 13/14.
+
+## Migración de pantallas y módulos al sistema de diseño (añadido 2026-12-17)
+
+- **Reglas puras por módulo (vitest):** `motoRules`, `labRules`, `storeRules`, `legalRules`, `reportRules`, `searchRules`, `taskRules`. Técnicas: transición de estados (siguiente paso de laboratorio y el permiso que exige, transiciones que requieren confirmación), tablas de decisión (validación de formularios), particiones de equivalencia y valores límite (stock en el mínimo, tareas que vencen hoy o ayer, filas de prueba vacías o repetidas).
+- **Componentes:** cada pantalla migrada prueba lectura frente a escritura (quien solo consulta no ve formularios ni acciones), validación antes de llamar a la API, payload recortado, navegación tras crear y confirmación en acciones irreversibles.
+- **Regresiones con test previo a la corrección:** pedido de tienda que mostraba el UUID de la variante, formulario de laboratorio que se vaciaba aunque la acción fallara, eventos legales con códigos internos y fecha de audiencia sin zona horaria.
+- **Backend:** nombres legibles con `django_assert_max_num_queries` (sin N+1) y `?search=` parametrizado en motos, órdenes, pacientes, productos, variantes, pedidos y casos.
+- **Pendiente:** axe sobre estas pantallas y medir la cobertura del frontend (`@vitest/coverage-v8` no está instalado).
+- **Escalado por pantalla (2026-12-17):** pruebas unitarias de `pxToRem` y `layoutScale`; verificación en navegador en iPad (vertical y horizontal), MacBook Air, iMac 2560 y TV 4K 3840×2160 (alineación cita/hora en la Agenda, sin desplazamiento horizontal). La emulación de puntero táctil no se probó en un iPad real.
+- **Manejo de errores (2026-12-17):** `tests/test_error_handling.py` cubre el catálogo completo, el SKU duplicado (409, antes 500), la ruta inexistente en JSON, el token inválido sin jerga, el JSON roto, la validación con mensaje por campo, la transición con nombres legibles y el 429 con `Retry-After`. En frontend, `errors.test.ts` (red, 5xx sin formato, código de soporte), `ResourceView.test.tsx` (403 explicado) y `ErrorBoundary.test.tsx`. Verificado también con curl contra el backend en ejecución.
+- **Control de auditoría (2026-12-17):** `apps/audit/tests/test_audit_control.py` cubre:
+  - auditoría de alta, cambio y baja con antes/después;
+  - que guardar sin cambios no genere registro y que una baja rechazada no cuente como eliminación;
+  - que no se guarden secretos;
+  - el inicio de sesión fallido, con cuenta real y como evento de plataforma;
+  - los filtros (acción, tipo, usuario, fechas, código de soporte), el permiso requerido y las opciones de filtro por empresa;
+  - el CSV filtrado, con su propia auditoría.
+
+  En el frontend: `auditLabels.test.ts`, `AuditPage.test.tsx` (tabla, filtros, enlace por URL, exportación, estado vacío) y `navigation.test.ts` (menú según permisos). Se verificó en el navegador con la cuenta demo de Motors.

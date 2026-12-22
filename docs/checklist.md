@@ -238,7 +238,7 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [x] Pre-render estático por ruta + `app.html` (shell privado `noindex`) + hidratación probada
 - [x] Metadatos por ruta (title, description, canonical, Open Graph, Twitter), JSON-LD (Organization, WebSite, SoftwareApplication, FAQPage, BreadcrumbList), `robots.txt`, `sitemap.xml`, `llms.txt`
 - [x] Pruebas de regresión SEO/encabezados/hidratación; `tsc -b`, `eslint`, `vitest` (88 al cerrar esta etapa) y `npm run build` en verde
-- [ ] Migrar al nuevo sistema el resto de pantallas (Agenda, clientes, servicios, profesionales, pagos, notificaciones, reportes, módulos)
+- [x] Migrar al nuevo sistema el resto de pantallas (Agenda, clientes, servicios, profesionales, pagos, notificaciones, reportes, módulos) — completado 2026-12-17
 - [ ] Verificación visual en navegador con capturas (no disponible en la iteración original)
 - [ ] Configuración de hosting: `VITE_SITE_URL`, fallback a `/app.html`, `X-Robots-Tag` privado, HTTPS y host canónico
 - [ ] `og:image` 1200×630; alta en Search Console y Bing; medir Lighthouse y Core Web Vitals (p75 con datos de campo)
@@ -256,8 +256,12 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [x] Nueva cita por grupos con horarios ocupados identificados, precarga desde la Agenda, conflicto 409 y anti-doble envío
 - [x] Cancelar y reprogramar con confirmación y resumen; edición de notas
 - [x] Pruebas: pytest 346, vitest 263, axe 0 violaciones (8 pantallas × 2 temas), E2E 17/17 contra el backend real
-- [ ] Migrar al nuevo sistema el resto de pantallas (clientes, servicios, profesionales, pagos, notificaciones, reportes, módulos)
-- [ ] Pantalla para configurar horarios laborales, descansos y bloqueos (hoy solo por API/admin)
+- [x] Migrar al nuevo sistema el resto de pantallas (2026-12-17): clientes, servicios, profesionales, pagos, notificaciones, reportes, búsqueda, documentos/tareas y módulos Taller, Laboratorio, Tienda y Legal. Sin clases legadas en ninguna pantalla; se borraron 274 líneas de CSS sin uso
+  - [x] Backend aditivo con TDD: nombres legibles sin N+1 (`customer_name`, `motorcycle_plate`, `patient_name`, `product_name`, `responsible_lawyer_name`, `created_by_name`…) y `?search=` en motos, órdenes, pacientes, productos, variantes, pedidos y casos
+  - [x] Selectores con búsqueda en servidor (`ui/SearchPicker`) en vez de listas de 20; confirmación en acciones irreversibles (reembolso, entrega, validación clínica, cancelar pedido, cerrar/archivar caso)
+  - [x] pytest 388 (cobertura 90%), vitest 457, `tsc -b`, ESLint y build en verde; revisión en navegador de cada módulo con su organización demo
+  - [ ] axe sobre las pantallas migradas en esta tanda (no se ejecutó)
+- [x] Pantalla para configurar horarios laborales, descansos y bloqueos (`/horarios`, 2026-12-17): horario semanal por sucursal o profesional con descansos, bloqueos de hoy en adelante, aviso de profesionales sin horario, edición solo con `scheduling:write`. Backend: filtros por sucursal/profesional/día/fecha, rechazo de tramos solapados (regla en `apps/scheduling/services.py`). pytest 360, vitest 288, verificado en navegador contra el backend real
 - [ ] Automatizar axe y el recorrido E2E en el CI (Playwright)
 - [ ] Medir Lighthouse y Core Web Vitals sobre el despliegue real
 - [ ] Decisión de producto: reprogramar «sobre la misma cita» (hoy se crea una nueva y la original queda como reprogramada)
@@ -317,6 +321,14 @@ Roadmap detallado de todas las fases del proyecto, con cada entregable como íte
 - [ ] Verificación: backups se generan y restauran correctamente
 - [ ] Verificación: suite de tests completa sigue en verde
 - [ ] Commit final propuesto
+
+## Transversal — Manejo de errores y control de auditoría (2026-12-17)
+
+- [x] Catálogo de códigos de error estable (`core/error_codes.py`) y mensajes sin jerga (`docs/error-handling.md`)
+- [x] Frontend: código de soporte, sin conexión / servicio caído, causa real al no cargar, `ErrorBoundary`
+- [x] Auditoría de CRUD de configuración y catálogos con antes/después, cambios de permisos e intentos de login fallidos
+- [x] Pantalla Auditoría con filtros y exportación CSV auditada
+- [ ] Pendiente (Fase 14): IP real detrás de Nginx (`X-Forwarded-For` de confianza) y política de retención de auditoría
 
 ## Criterio de éxito final (validación end-to-end)
 

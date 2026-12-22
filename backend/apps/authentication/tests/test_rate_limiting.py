@@ -32,3 +32,8 @@ def test_login_endpoint_is_rate_limited(api_client, organization):
     )
 
     assert throttled_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+    body = throttled_response.json()
+    assert body["code"] == "rate_limit_exceeded"
+    assert "Retry-After" in throttled_response.headers
+    assert body["details"]["retry_after"] > 0
+    assert "segundos" in body["message"]

@@ -1,114 +1,184 @@
-import { useCallback, useEffect, useState } from "react";
+import { Clock, Pencil, Plus, Trash2, UserCog } from "lucide-react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { ConfirmActionDialog } from "@/components/ui/ConfirmActionDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
+import { ResourceView } from "@/components/ui/ResourceView";
+import { ActiveBadge, Table, Td, Th, Tr } from "@/components/ui/Table";
+import { listBranches } from "@/features/branches/api";
+import { useAuth } from "@/features/auth/useAuth";
 import { deleteEmployee, listEmployees } from "@/features/employees/api";
+import { ownerKey } from "@/features/scheduling/schedulingRules";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { errorMessage } from "@/lib/errors";
+import { pluralize } from "@/lib/format";
+import { fetchAllPages } from "@/lib/pagination";
+import type { Branch } from "@/types/branch";
 import type { Employee } from "@/types/service";
 
+type StatusFilter = "active" | "inactive" | "all";
+
+const STATUS_PARAM: Record<StatusFilter, boolean | undefined> = { active: true, inactive: false, all: undefined };
+
 export function EmployeeListPage() {
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [count, setCount] = useState(0);
+  const { can } = useAuth();
+  const canWrite = can("employees:write");
+  const canSeeSchedules = can("scheduling:read");
+
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Employee | null>(null);
+  const [status, setStatus] = useState<StatusFilter>("active");
+  const loader = useCallback(async () => {
+    const [employees, branches] = await Promise.all([
+      listEmployees({ page, ordering: "last_name", is_active: STATUS_PARAM[status] }),
+      fetchAllPages((branchPage) => listBranches({ page: branchPage })),
+    ]);
+    return { employees, branches: branches.results };
+  }, [page, status]);
+  const [state, reload] = useAsyncResource(loader);
 
-  const fetchEmployees = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const [toDelete, setToDelete] = useState<Employee | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function confirmDelete() {
+    if (!toDelete) return;
+    setBusy(true);
+    setDeleteError(null);
     try {
-      const data = await listEmployees({ page, ordering: "last_name" });
-      setEmployees(data.results);
-      setCount(data.count);
-    } catch {
-      setError("No se pudo cargar la lista de profesionales.");
+      await deleteEmployee(toDelete.id);
+      setToDelete(null);
+      reload();
+    } catch (error) {
+      setDeleteError(errorMessage(error, "No se pudo eliminar el profesional."));
     } finally {
-      setLoading(false);
-    }
-  }, [page]);
-
-  useEffect(() => {
-    fetchEmployees();
-  }, [fetchEmployees]);
-
-  async function handleConfirmDelete() {
-    if (!pendingDelete) return;
-    try {
-      await deleteEmployee(pendingDelete.id);
-      setPendingDelete(null);
-      await fetchEmployees();
-    } catch {
-      setError("No se pudo eliminar el profesional.");
-      setPendingDelete(null);
+      setBusy(false);
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(count / 20));
+  const newButton = canWrite && (
+    <Link to="/profesionales/nuevo" className={buttonStyles({ variant: "primary" })}>
+      <Plus className="size-4" aria-hidden="true" />
+      Nuevo profesional
+    </Link>
+  );
 
   return (
-    <div>
-      <div className="toolbar">
-        <h1>Profesionales</h1>
-        <Link to="/profesionales/nuevo">
-          <button type="button">Nuevo profesional</button>
-        </Link>
+    <>
+      <PageHeader title="Profesionales" description="Quién atiende, en qué sucursal y qué servicios puede prestar." actions={newButton} />
+
+      <div className="mb-4 max-w-xs">
+        <Field label="Estado">
+          {(control) => (
+            <select
+              {...control}
+              value={status}
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value as StatusFilter);
+              }}
+            >
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+              <option value="all">Todos</option>
+            </select>
+          )}
+        </Field>
       </div>
 
-      {error && <p className="form-error">{error}</p>}
-      {loading && <p>Cargando...</p>}
-      {!loading && employees.length === 0 && <p>No se encontraron profesionales.</p>}
+      <ResourceView state={state} errorTitle="No se pudo cargar la lista de profesionales" onRetry={reload} skeletonClassName="h-80">
+        {({ employees, branches }) =>
+          employees.results.length === 0 ? (
+            <EmptyState
+              icon={UserCog}
+              title={status === "active" ? "Aún no hay profesionales activos" : "No hay profesionales con ese estado"}
+              description="Los profesionales son quienes atienden las citas. Registra al menos uno con su horario para empezar a agendar."
+            />
+          ) : (
+            <>
+              <Table caption="Profesionales">
+                <thead>
+                  <tr>
+                    <Th>Nombre</Th>
+                    <Th>Sucursal</Th>
+                    <Th>Servicios</Th>
+                    <Th>Estado</Th>
+                    <Th className="text-right">Acciones</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {employees.results.map((employee) => (
+                    <Tr key={employee.id}>
+                      <Td>
+                        <p className="m-0 font-semibold">{employee.full_name}</p>
+                        {employee.specialty && <p className="m-0 text-muted">{employee.specialty}</p>}
+                      </Td>
+                      <Td className="whitespace-nowrap">{branchName(branches, employee.branch)}</Td>
+                      <Td className="whitespace-nowrap">{pluralize(employee.services.length, "servicio", "servicios")}</Td>
+                      <Td>
+                        <ActiveBadge active={employee.is_active} />
+                      </Td>
+                      <Td>
+                        <div className="flex justify-end gap-1">
+                          {canSeeSchedules && (
+                            <Link
+                              to={`/horarios?de=${ownerKey({ kind: "employee", id: employee.id })}`}
+                              className={buttonStyles({ variant: "ghost", size: "sm" })}
+                              aria-label={`Horario de ${employee.full_name}`}
+                            >
+                              <Clock className="size-4" aria-hidden="true" />
+                              <span className="hidden lg:inline">Horario</span>
+                            </Link>
+                          )}
+                          {canWrite && (
+                            <>
+                              <Link
+                                to={`/profesionales/${employee.id}/editar`}
+                                className={buttonStyles({ variant: "ghost", size: "sm" })}
+                                aria-label={`Editar ${employee.full_name}`}
+                              >
+                                <Pencil className="size-4" aria-hidden="true" />
+                              </Link>
+                              <Button variant="ghost" size="sm" aria-label={`Eliminar ${employee.full_name}`} onClick={() => setToDelete(employee)}>
+                                <Trash2 className="size-4" aria-hidden="true" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </Table>
+              <Pagination page={page} count={employees.count} onPageChange={setPage} itemsLabel="profesionales" />
+            </>
+          )
+        }
+      </ResourceView>
 
-      {!loading && employees.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Especialidad</th>
-              <th>Estado</th>
-              <th>Servicios</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {employees.map((employee) => (
-              <tr key={employee.id}>
-                <td>{employee.full_name}</td>
-                <td>{employee.specialty || "—"}</td>
-                <td>{employee.is_active ? "Activo" : "Inactivo"}</td>
-                <td>{employee.services.length}</td>
-                <td>
-                  <Link to={`/profesionales/${employee.id}/editar`}>Editar</Link>{" "}
-                  <button type="button" onClick={() => setPendingDelete(employee)}>
-                    Eliminar
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <div className="pagination">
-        <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-          Anterior
-        </button>
-        <span>
-          Página {page} de {totalPages}
-        </span>
-        <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-          Siguiente
-        </button>
-      </div>
-
-      {pendingDelete && (
-        <ConfirmDialog
+      {toDelete && (
+        <ConfirmActionDialog
           title="Eliminar profesional"
-          message={`¿Seguro que deseas eliminar a ${pendingDelete.full_name}? Esta acción no se puede deshacer.`}
-          confirmLabel="Eliminar"
-          onConfirm={handleConfirmDelete}
-          onCancel={() => setPendingDelete(null)}
+          message={`Se eliminará a ${toDelete.full_name}. Si ya tiene citas no se podrá eliminar; en ese caso desactívalo desde «Editar».`}
+          busy={busy}
+          error={deleteError}
+          onConfirm={() => void confirmDelete()}
+          onClose={() => {
+            setToDelete(null);
+            setDeleteError(null);
+          }}
         />
       )}
-    </div>
+    </>
   );
+}
+
+function branchName(branches: Branch[], branchId: string | null): string {
+  if (!branchId) return "Sin sucursal fija";
+  return branches.find((branch) => branch.id === branchId)?.name ?? "Sucursal no disponible";
 }

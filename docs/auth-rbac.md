@@ -44,7 +44,8 @@ Los roles son configurables a nivel de permisos granulares (`Permission`, format
 
 - Permission classes de DRF por vista/acción, compuestas (`IsAuthenticated & HasPermission('customers:write') & ModuleActiveRequired('moto')` cuando aplica).
 - Las reglas de "alcance sobre lo propio" (profesional ve solo sus citas, cliente ve solo lo suyo) se aplican como filtro adicional en el queryset del manager tenant-aware, no como un chequeo posterior a nivel de objeto individual únicamente — así una lista paginada nunca filtra datos ajenos por accidente.
-- Cambios de rol/permiso son acción sensible → quedan en `AuditLog`.
+- Cambios de rol/permiso son acción sensible → quedan en `AuditLog` como `permission_change` (también los cambios de `is_active`).
+- **Auditoría (`audit:read`):** la pantalla `/auditoria` y su entrada de menú solo aparecen con este permiso (`NavItem.permission` + `visibleSections`). El backend lo exige igual en el listado, los filtros y la exportación. Hoy lo tiene el rol Administrador de empresa.
 
 ## Permisos efectivos en la interfaz (2026-10-24)
 

@@ -3,6 +3,8 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { AppointmentBlock } from "@/features/appointments/agenda/AppointmentBlock";
 import {
   PIXELS_PER_MINUTE,
+  layoutScale,
+  pxToRem,
   formatMinutes,
   layoutColumn,
   minutesAtOffset,
@@ -79,7 +81,7 @@ export function TimeGridView({
         todayColumn.workingSegments.some((segment) => segment.start <= now.minutes && now.minutes <= segment.end));
     const target = nowIsWorking ? now.minutes : starts.length > 0 ? Math.min(...starts) : timeWindow.startMinute;
     const clamped = Math.min(Math.max(target, timeWindow.startMinute), timeWindow.endMinute);
-    container.scrollTop = Math.max(0, (clamped - timeWindow.startMinute) * PIXELS_PER_MINUTE - SCROLL_MARGIN_PX);
+    container.scrollTop = Math.max(0, ((clamped - timeWindow.startMinute) * PIXELS_PER_MINUTE - SCROLL_MARGIN_PX) * layoutScale());
     // Solo al cambiar de período, no en cada actualización de datos (evita saltos al editar).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollKey]);
@@ -89,7 +91,7 @@ export function TimeGridView({
     const rect = event.currentTarget.getBoundingClientRect();
     onSlotSelect({
       date: column.date,
-      minutes: minutesAtOffset(event.clientY - rect.top, timeWindow),
+      minutes: minutesAtOffset((event.clientY - rect.top) / layoutScale(), timeWindow),
       employeeId: column.employeeId,
     });
   }
@@ -100,7 +102,7 @@ export function TimeGridView({
       role="region"
       aria-label="Calendario de citas"
       tabIndex={0} // una región con scroll debe poder enfocarse para desplazarla con el teclado (WCAG 2.1.1)
-      className="max-h-[calc(100vh-17rem)] min-h-[26rem] overflow-auto rounded-card border border-line bg-surface shadow-card">
+      className="max-h-[calc(100dvh-17rem)] min-h-[26rem] overflow-auto rounded-card border border-line bg-surface shadow-card">
       <div style={{ minWidth: `${HOUR_LABEL_WIDTH_REM + columns.length * minColumnWidthRem}rem` }}>
         <div className="sticky top-0 z-20 flex border-b border-line bg-surface">
           <div className="shrink-0" style={{ width: `${HOUR_LABEL_WIDTH_REM}rem` }} />
@@ -112,12 +114,12 @@ export function TimeGridView({
         </div>
 
         <div className="flex">
-          <div className="relative shrink-0" style={{ width: `${HOUR_LABEL_WIDTH_REM}rem`, height: totalHeight }} aria-hidden="true">
+          <div className="relative shrink-0" style={{ width: `${HOUR_LABEL_WIDTH_REM}rem`, height: pxToRem(totalHeight) }} aria-hidden="true">
             {hours.map((hour) => (
               <span
                 key={hour}
                 className="absolute right-2 text-xs tabular-nums text-muted"
-                style={{ top: (hour * 60 - timeWindow.startMinute) * PIXELS_PER_MINUTE + 3 }}
+                style={{ top: pxToRem((hour * 60 - timeWindow.startMinute) * PIXELS_PER_MINUTE + 3) }}
               >
                 {formatMinutes(hour * 60)}
               </span>
@@ -135,7 +137,7 @@ export function TimeGridView({
                 key={column.key}
                 role="presentation"
                 className={cn("relative min-w-0 flex-1 border-l border-line", onSlotSelect && "cursor-cell")}
-                style={{ height: totalHeight }}
+                style={{ height: pxToRem(totalHeight) }}
                 onClick={(event) => handleColumnClick(event, column)}
               >
                 {hours.map((hour) => (
@@ -143,7 +145,7 @@ export function TimeGridView({
                     key={hour}
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 border-t border-line/70"
-                    style={{ top: (hour * 60 - timeWindow.startMinute) * PIXELS_PER_MINUTE }}
+                    style={{ top: pxToRem((hour * 60 - timeWindow.startMinute) * PIXELS_PER_MINUTE) }}
                   />
                 ))}
 
@@ -153,8 +155,8 @@ export function TimeGridView({
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 bg-subtle/70"
                     style={{
-                      top: (segment.start - timeWindow.startMinute) * PIXELS_PER_MINUTE,
-                      height: (segment.end - segment.start) * PIXELS_PER_MINUTE,
+                      top: pxToRem((segment.start - timeWindow.startMinute) * PIXELS_PER_MINUTE),
+                      height: pxToRem((segment.end - segment.start) * PIXELS_PER_MINUTE),
                     }}
                   />
                 ))}
@@ -178,7 +180,7 @@ export function TimeGridView({
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
-                    style={{ top: (now.minutes - timeWindow.startMinute) * PIXELS_PER_MINUTE }}
+                    style={{ top: pxToRem((now.minutes - timeWindow.startMinute) * PIXELS_PER_MINUTE) }}
                   >
                     <span className="-ml-1 size-2.5 rounded-full bg-status-cancelled" />
                     <span className="h-0.5 flex-1 bg-status-cancelled" />

@@ -4,7 +4,7 @@ from rest_framework import status
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.audit.models import AuditAction, AuditLog
-from apps.modules.laboratory.models import LabProcessStatus, LabResult, LabTest, Sample
+from apps.modules.laboratory.models import LabOrder, LabProcessStatus, LabResult, LabTest, Sample
 
 pytestmark = pytest.mark.django_db
 
@@ -164,3 +164,49 @@ class TestLabResultReadAudit:
         assert response.status_code == status.HTTP_200_OK
         assert response.data["result"] == {"id": str(lab_result.id)}
         assert "result_value" not in response.data["result"]
+
+
+class TestListadosLegibles:
+    """Pedidos y pruebas muestran nombres; los pacientes se buscan en el servidor."""
+
+    def test_pedido_incluye_paciente_y_profesional_sin_n_mas_1(
+        self, auth_client, lab_active, organization, patient, ordering_employee, django_assert_max_num_queries
+    ):
+        for _ in range(3):
+            LabOrder.all_objects.create(
+                organization=organization, patient=patient, ordering_employee=ordering_employee
+            )
+
+        with django_assert_max_num_queries(14):
+            response = auth_client.get(reverse("lab-order-list"))
+
+        first = response.data["results"][0]
+        assert first["patient_name"] == "Elena Ramírez"
+        assert first["ordering_employee_name"] == "Andrea Bioquímica"
+
+    def test_prueba_incluye_el_paciente(self, auth_client, lab_active, lab_test):
+        response = auth_client.get(reverse("lab-test-detail", args=[lab_test.id]))
+        assert response.data["patient_name"] == "Elena Ramírez"
+
+    @pytest.mark.parametrize("query", ["elena", "ramír"])
+    def test_busca_pacientes_por_nombre(self, auth_client, lab_active, patient, query):
+        response = auth_client.get(reverse("patient-list"), {"search": query})
+        assert [item["id"] for item in response.data["results"]] == [str(patient.id)]
+
+    def test_busqueda_de_pacientes_sin_coincidencias(self, auth_client, lab_active, patient):
+        response = auth_client.get(reverse("patient-list"), {"search": "zzz"})
+        assert response.data["results"] == []
+
+
+def test_paciente_incluye_cliente_vinculado_o_null(auth_client, lab_active, organization, patient):
+    from apps.customers.models import Customer
+
+    response = auth_client.get(reverse("patient-detail", args=[patient.id]))
+    assert response.data["customer_name"] is None
+
+    patient.customer = Customer.all_objects.create(
+        organization=organization, first_name="Elena", last_name="Cliente"
+    )
+    patient.save(update_fields=["customer"])
+    response = auth_client.get(reverse("patient-detail", args=[patient.id]))
+    assert response.data["customer_name"] == "Elena Cliente"

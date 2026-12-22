@@ -27,7 +27,13 @@ Modelo conceptual: **Empresa → Sucursal → Usuarios → Clientes → Servicio
 | 13 | Endurecimiento de seguridad | ⏳ Pendiente |
 | 14 | Producción, observabilidad, suscripciones | ⏳ Pendiente |
 
-**Estado de verificación (2026-10-24):** la suite del backend corre contra PostgreSQL y Redis reales (Docker): 346 pruebas, cobertura 91%; frontend: 263 pruebas, `tsc -b`, `eslint` y `npm run build` en verde; auditoría de accesibilidad (axe-core) sin hallazgos en las pantallas rediseñadas. Quedan por debajo del 90% exigido en control de acceso `core/owner_access.py` y `core/permissions.py`. Ver [`docs/roadmap.md`](docs/roadmap.md).
+**Estado de verificación (2026-12-17):** la suite del backend corre contra PostgreSQL y Redis reales (Docker): 410 pruebas, cobertura 91 %. Frontend: 480 pruebas, `tsc -b`, `eslint` y `npm run build` en verde. Por debajo del 90 % exigido quedan dos archivos de control de acceso: `core/owner_access.py` (57 %) y `core/permissions.py` (80 %). Ver [`docs/roadmap.md`](docs/roadmap.md).
+
+**Transversal reciente:**
+- Todas las pantallas usan el sistema de diseño con paleta neutra ([`docs/design-system.md`](docs/design-system.md)).
+- La interfaz escala proporcionalmente de iPad a TV 4K de sala.
+- Catálogo estable de códigos de error con código de soporte para el usuario ([`docs/error-handling.md`](docs/error-handling.md)).
+- Pantalla **Auditoría** con filtros y exportación CSV, y auditoría de todo alta, cambio y baja de configuración e intentos de login fallidos ([`docs/logging.md`](docs/logging.md)).
 
 **Estado de dependencias:** `pip-audit` y `npm audit` sin hallazgos (revisión del 2026-08-17). La bitácora de vulnerabilidades cerradas está en [`docs/security-iso27001.md`](docs/security-iso27001.md).
 
