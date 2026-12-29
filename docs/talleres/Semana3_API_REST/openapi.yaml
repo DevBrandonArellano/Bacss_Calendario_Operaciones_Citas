@@ -1,0 +1,1260 @@
+openapi: 3.0.3
+info:
+  title: Appointments Integration API
+  version: 1.0.0
+  description: |
+    API pública de integración de la plataforma de **gestión de citas multiempresa**.
+
+    Permite que sistemas de terceros (portales web, apps móviles, CRMs, sistemas
+    clínicos) consulten servicios y disponibilidad, registren clientes y
+    gestionen citas de **una** organización, sin conocer la implementación
+    interna del proveedor.
+
+    **Convenciones del contrato**
+    - Atributos en `snake_case`, identificadores opacos en formato UUID.
+    - Fechas/horas en RFC 3339 con zona horaria (`2026-11-10T09:00:00-05:00`).
+    - Montos como string decimal para evitar errores de redondeo de punto flotante.
+    - Listados paginados con `page` y `page_size`.
+    - Todo error usa el modelo común `Error` con `request_id` de correlación.
+    - La organización (tenant) se deduce de la credencial; nunca se envía en el body.
+    - Concurrencia optimista: `GET` de una cita devuelve `ETag`; las modificaciones
+      aceptan `If-Match` y responden `412` si la cita cambió mientras tanto.
+
+    **Catálogo de códigos de error** (`Error.code`, estable dentro de `v1`)
+
+    | HTTP | code | Significado |
+    |---|---|---|
+    | 400 | `request.validation_failed` | El body o los parámetros no cumplen el schema. |
+    | 401 | `auth.invalid_credentials` | Credencial ausente, inválida o revocada. |
+    | 404 | `resource.not_found` | El recurso no existe en la organización de la credencial. |
+    | 409 | `appointment.slot_unavailable` | El horario fue ocupado por otra cita. |
+    | 409 | `appointment.invalid_state_transition` | El estado actual de la cita no permite la operación. |
+    | 409 | `customer.duplicate_document` | Ya existe un cliente con ese documento. |
+    | 409 | `idempotency.key_reused` | Se reutilizó una `Idempotency-Key` con un body distinto. |
+    | 412 | `resource.version_mismatch` | `If-Match` no coincide con la versión actual. |
+    | 422 | `appointment.outside_working_hours` | El horario está fuera de la jornada del profesional. |
+    | 422 | `appointment.in_the_past` | La fecha/hora solicitada ya pasó. |
+    | 422 | `service.inactive` | El servicio no admite reservas. |
+    | 500 | `server.internal_error` | Falla inesperada del proveedor. |
+  contact:
+    name: Equipo de Plataforma de Citas
+    url: https://github.com/DevBrandonArellano
+  license:
+    name: Uso académico — ISWZ3104
+externalDocs:
+  description: Política completa de la API pública (autenticación, versionado, webhooks)
+  url: https://github.com/DevBrandonArellano/Bacss_Calendario_Operaciones_Citas/blob/main/docs/public-api.md
+servers:
+  - url: http://localhost:8000/api/public/v1
+    description: Backend local (Django)
+  - url: http://127.0.0.1:4010
+    description: Mock server generado desde este contrato (Prism)
+tags:
+  - name: Services
+    description: Catálogo de servicios que ofrece la organización.
+  - name: Availability
+    description: Horarios libres para reservar.
+  - name: Customers
+    description: Clientes de la organización.
+  - name: Appointments
+    description: Citas y su ciclo de vida.
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /services:
+    get:
+      tags: [Services]
+      operationId: listServices
+      summary: Listar servicios reservables
+      description: Devuelve los servicios activos que el consumidor puede ofrecer a sus usuarios.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de servicios.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServicePage'
+              example:
+                count: 2
+                page: 1
+                page_size: 20
+                next: null
+                previous: null
+                results:
+                  - id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                    name: Consulta de medicina general
+                    duration_minutes: 30
+                    price: { amount: '25.00', currency: USD }
+                  - id: 0c6d8e21-9b3f-4e5a-8c7d-2e1f0a9b8c71
+                    name: Toma de muestra de sangre
+                    duration_minutes: 15
+                    price: { amount: '12.50', currency: USD }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /services/{service_id}:
+    get:
+      tags: [Services]
+      operationId: getService
+      summary: Consultar un servicio
+      parameters:
+        - $ref: '#/components/parameters/ServiceId'
+      responses:
+        '200':
+          description: Servicio encontrado.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+              example:
+                id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                name: Consulta de medicina general
+                duration_minutes: 30
+                price: { amount: '25.00', currency: USD }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /availability:
+    get:
+      tags: [Availability]
+      operationId: getAvailability
+      summary: Consultar horarios disponibles
+      description: |
+        Devuelve los horarios libres de un servicio en una fecha. Un horario
+        devuelto aquí **no está reservado**: puede ocuparse antes de que el
+        consumidor cree la cita (en ese caso `POST /appointments` responde 409).
+      parameters:
+        - name: service_id
+          in: query
+          required: true
+          description: Servicio que se desea reservar.
+          schema:
+            type: string
+            format: uuid
+          example: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+        - name: date
+          in: query
+          required: true
+          description: Fecha a consultar (ISO 8601, `YYYY-MM-DD`).
+          schema:
+            type: string
+            format: date
+          example: '2026-11-10'
+        - name: branch_id
+          in: query
+          required: false
+          description: Restringe la búsqueda a una sucursal.
+          schema:
+            type: string
+            format: uuid
+        - name: employee_id
+          in: query
+          required: false
+          description: Restringe la búsqueda a un profesional concreto.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Horarios disponibles (puede ser una lista vacía).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+              example:
+                service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                date: '2026-11-10'
+                slots:
+                  - start_at: '2026-11-10T09:00:00-05:00'
+                    end_at: '2026-11-10T09:30:00-05:00'
+                    employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+                    branch_id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                  - start_at: '2026-11-10T09:30:00-05:00'
+                    end_at: '2026-11-10T10:00:00-05:00'
+                    employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+                    branch_id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: La fecha consultada ya pasó o el servicio no admite reservas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                in_the_past:
+                  summary: Fecha pasada
+                  value:
+                    code: appointment.in_the_past
+                    message: No se puede consultar disponibilidad para una fecha pasada.
+                    details:
+                      date: '2026-01-15'
+                    request_id: 9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d
+                service_inactive:
+                  summary: Servicio inactivo
+                  value:
+                    code: service.inactive
+                    message: El servicio seleccionado no admite reservas en este momento.
+                    details:
+                      service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                    request_id: 0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /customers:
+    post:
+      tags: [Customers]
+      operationId: createCustomer
+      summary: Registrar un cliente
+      description: Crea un cliente en la organización de la credencial.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerCreate'
+            example:
+              first_name: Ana
+              last_name: Torres
+              document_type: CEDULA
+              document_number: '1712345678'
+              email: ana.torres@example.com
+              phone: '+593991234567'
+      responses:
+        '201':
+          description: Cliente creado.
+          headers:
+            Location:
+              description: URL del cliente creado.
+              schema:
+                type: string
+              example: /customers/5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+              example:
+                id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+                first_name: Ana
+                last_name: Torres
+                document_type: CEDULA
+                document_number: '1712345678'
+                email: ana.torres@example.com
+                phone: '+593991234567'
+                status: active
+                created_at: '2026-10-29T15:04:05Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Ya existe un cliente con ese documento en la organización.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: customer.duplicate_document
+                message: Ya existe un cliente registrado con el documento 1712345678.
+                details:
+                  document_number: '1712345678'
+                request_id: 4c1f9e7a-2b3d-4e5f-8a9b-0c1d2e3f4a5b
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /customers/{customer_id}:
+    get:
+      tags: [Customers]
+      operationId: getCustomer
+      summary: Consultar un cliente
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Cliente encontrado.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+              example:
+                id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+                first_name: Ana
+                last_name: Torres
+                document_type: CEDULA
+                document_number: '1712345678'
+                email: ana.torres@example.com
+                phone: '+593991234567'
+                status: active
+                created_at: '2026-10-29T15:04:05Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /appointments:
+    post:
+      tags: [Appointments]
+      operationId: createAppointment
+      summary: Reservar una cita
+      description: |
+        Crea una cita en estado `pending`. La duración, la hora de fin y el
+        precio los calcula el proveedor a partir del servicio; el consumidor
+        solo indica **qué**, **para quién** y **cuándo**.
+
+        Se recomienda enviar `Idempotency-Key`: si la red falla y el consumidor
+        reintenta con la misma clave, no se crea una cita duplicada.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentCreate'
+            examples:
+              with_employee:
+                summary: Con profesional elegido por el paciente
+                value:
+                  customer_id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+                  service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                  employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+                  branch_id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                  start_at: '2026-11-10T09:00:00-05:00'
+                  notes: Primera consulta, trae exámenes previos.
+              auto_assign:
+                summary: Mínimo indispensable (el proveedor asigna profesional)
+                value:
+                  customer_id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+                  service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                  start_at: '2026-11-10T09:00:00-05:00'
+      responses:
+        '201':
+          description: Cita creada.
+          headers:
+            Location:
+              description: URL de la cita creada.
+              schema:
+                type: string
+              example: /appointments/9d8c7b6a-5f4e-4d3c-2b1a-0f9e8d7c6b5a
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingAppointment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: El cliente, el servicio o el profesional referenciado no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                customer_not_found:
+                  summary: Cliente inexistente
+                  value:
+                    code: resource.not_found
+                    message: El cliente indicado no existe.
+                    details:
+                      customer_id: 00000000-0000-4000-8000-000000000000
+                    request_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a
+                service_not_found:
+                  summary: Servicio inexistente
+                  value:
+                    code: resource.not_found
+                    message: El servicio indicado no existe.
+                    details:
+                      service_id: 00000000-0000-4000-8000-000000000000
+                    request_id: 5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8c
+        '409':
+          $ref: '#/components/responses/BookingConflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    get:
+      tags: [Appointments]
+      operationId: searchAppointments
+      summary: Buscar citas
+      description: Lista citas de la organización filtradas por cliente, estado o rango de fechas.
+      parameters:
+        - name: customer_id
+          in: query
+          required: false
+          description: Citas de un cliente concreto.
+          schema:
+            type: string
+            format: uuid
+          example: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+        - name: status
+          in: query
+          required: false
+          description: Filtra por estado.
+          schema:
+            $ref: '#/components/schemas/AppointmentStatus'
+        - name: date_from
+          in: query
+          required: false
+          description: Fecha mínima (inclusive).
+          schema:
+            type: string
+            format: date
+          example: '2026-11-01'
+        - name: date_to
+          in: query
+          required: false
+          description: Fecha máxima (inclusive).
+          schema:
+            type: string
+            format: date
+          example: '2026-11-30'
+        - name: ordering
+          in: query
+          required: false
+          description: Campo de ordenamiento; el prefijo `-` indica orden descendente.
+          schema:
+            type: string
+            enum: [start_at, -start_at, created_at, -created_at]
+            default: start_at
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de citas (puede estar vacía; una búsqueda sin resultados no es 404).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentPage'
+              example:
+                count: 21
+                page: 1
+                page_size: 1
+                next: /appointments?customer_id=5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b&page=2&page_size=1
+                previous: null
+                results:
+                  - id: 9d8c7b6a-5f4e-4d3c-2b1a-0f9e8d7c6b5a
+                    customer_id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+                    service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                    employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+                    branch_id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                    start_at: '2026-11-10T09:00:00-05:00'
+                    end_at: '2026-11-10T09:30:00-05:00'
+                    duration_minutes: 30
+                    status: pending
+                    payment_status: unpaid
+                    price: { amount: '25.00', currency: USD }
+                    notes: Primera consulta, trae exámenes previos.
+                    cancellation: null
+                    created_at: '2026-10-29T15:10:00Z'
+                    updated_at: '2026-10-29T15:10:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /appointments/{appointment_id}:
+    get:
+      tags: [Appointments]
+      operationId: getAppointment
+      summary: Consultar una cita
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: Cita encontrada.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingAppointment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      tags: [Appointments]
+      operationId: updateAppointment
+      summary: Reprogramar o modificar una cita
+      description: |
+        Modificación **parcial**: solo se cambian los campos enviados. Mover
+        `start_at` o `employee_id` es una reprogramación y vuelve a validar
+        disponibilidad. Solo se permite sobre citas `pending` o `confirmed`.
+
+        Enviar `If-Match` con el `ETag` obtenido en el `GET` evita sobrescribir
+        un cambio hecho por otro sistema en el intervalo (*lost update*).
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentUpdate'
+            example:
+              start_at: '2026-11-10T10:00:00-05:00'
+              notes: Reprogramada a pedido del paciente.
+      responses:
+        '200':
+          description: Cita actualizada.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              example:
+                id: 9d8c7b6a-5f4e-4d3c-2b1a-0f9e8d7c6b5a
+                customer_id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+                service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+                branch_id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                start_at: '2026-11-10T10:00:00-05:00'
+                end_at: '2026-11-10T10:30:00-05:00'
+                duration_minutes: 30
+                status: pending
+                payment_status: unpaid
+                price: { amount: '25.00', currency: USD }
+                notes: Reprogramada a pedido del paciente.
+                cancellation: null
+                created_at: '2026-10-29T15:10:00Z'
+                updated_at: '2026-10-29T16:20:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: El nuevo horario está ocupado o la cita ya no admite cambios.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                slot_unavailable:
+                  $ref: '#/components/examples/SlotUnavailableError'
+                invalid_state_transition:
+                  $ref: '#/components/examples/InvalidStateError'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /appointments/{appointment_id}/cancellation:
+    post:
+      tags: [Appointments]
+      operationId: cancelAppointment
+      summary: Cancelar una cita
+      description: |
+        Registra la cancelación de la cita (sub-recurso `cancellation`). La cita
+        no se elimina: queda en estado `cancelled` para conservar el historial.
+        Solo se pueden cancelar citas `pending`, `confirmed` o `waiting`.
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancellationCreate'
+            example:
+              reason: El paciente no puede asistir por viaje.
+      responses:
+        '201':
+          description: Cancelación registrada; devuelve la cita actualizada.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              example:
+                id: 9d8c7b6a-5f4e-4d3c-2b1a-0f9e8d7c6b5a
+                customer_id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+                service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+                branch_id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                start_at: '2026-11-10T09:00:00-05:00'
+                end_at: '2026-11-10T09:30:00-05:00'
+                duration_minutes: 30
+                status: cancelled
+                payment_status: unpaid
+                price: { amount: '25.00', currency: USD }
+                notes: Primera consulta, trae exámenes previos.
+                cancellation:
+                  reason: El paciente no puede asistir por viaje.
+                  cancelled_at: '2026-10-30T08:00:00Z'
+                created_at: '2026-10-29T15:10:00Z'
+                updated_at: '2026-10-30T08:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStateConflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'Credencial de integración con el formato `ApiKey {prefijo}.{secreto}`. Determina la organización (tenant).'
+
+  parameters:
+    AppointmentId:
+      name: appointment_id
+      in: path
+      required: true
+      description: Identificador de la cita.
+      schema:
+        type: string
+        format: uuid
+      example: 9d8c7b6a-5f4e-4d3c-2b1a-0f9e8d7c6b5a
+    CustomerId:
+      name: customer_id
+      in: path
+      required: true
+      description: Identificador del cliente.
+      schema:
+        type: string
+        format: uuid
+      example: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+    ServiceId:
+      name: service_id
+      in: path
+      required: true
+      description: Identificador del servicio.
+      schema:
+        type: string
+        format: uuid
+      example: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: '`ETag` de la versión de la cita que el consumidor leyó. Si no coincide con la actual, se responde 412.'
+      schema:
+        type: string
+      example: '"a3f9c1e7"'
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Número de página (empieza en 1).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      description: Elementos por página.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Clave única por operación (UUID recomendado). Reintentos con la misma clave devuelven la respuesta original sin repetir el efecto.
+      schema:
+        type: string
+        maxLength: 64
+      example: 0b7e3f1a-9c2d-4e8b-a6f5-1d3c5e7a9b2f
+
+  headers:
+    X-Request-Id:
+      description: Identificador de correlación de la request; coincide con `request_id` de los errores.
+      schema:
+        type: string
+        format: uuid
+    ETag:
+      description: Versión actual de la cita, para usar en `If-Match`.
+      schema:
+        type: string
+      example: '"a3f9c1e7"'
+
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+      readOnly: true
+
+    Money:
+      type: object
+      description: Monto monetario. `amount` es string decimal para no perder precisión.
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          pattern: '^\d+\.\d{2}$'
+          example: '25.00'
+        currency:
+          type: string
+          description: Código ISO 4217.
+          minLength: 3
+          maxLength: 3
+          example: USD
+
+    PageMeta:
+      type: object
+      required: [count, page, page_size]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          description: Total de elementos que cumplen el filtro.
+        page:
+          type: integer
+          minimum: 1
+        page_size:
+          type: integer
+          minimum: 1
+        next:
+          type: string
+          nullable: true
+          description: URL relativa de la página siguiente; `null` en la última página.
+        previous:
+          type: string
+          nullable: true
+          description: URL relativa de la página anterior; `null` en la primera página.
+
+    Service:
+      type: object
+      required: [id, name, duration_minutes, price]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+          example: Consulta de medicina general
+        duration_minutes:
+          type: integer
+          minimum: 1
+          example: 30
+        price:
+          $ref: '#/components/schemas/Money'
+
+    ServicePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [results]
+          properties:
+            results:
+              type: array
+              items:
+                $ref: '#/components/schemas/Service'
+
+    AvailabilitySlot:
+      type: object
+      required: [start_at, end_at, employee_id, branch_id]
+      properties:
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        employee_id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+
+    Availability:
+      type: object
+      required: [service_id, date, slots]
+      properties:
+        service_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilitySlot'
+
+    CustomerStatus:
+      type: string
+      enum: [active, inactive]
+
+    CustomerCreate:
+      type: object
+      required: [first_name, last_name]
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        document_type:
+          type: string
+          maxLength: 30
+          example: CEDULA
+        document_number:
+          type: string
+          maxLength: 50
+          description: Único por organización cuando se envía.
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          maxLength: 30
+          description: Formato E.164 recomendado.
+
+    Customer:
+      allOf:
+        - type: object
+          required: [id, status, created_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Uuid'
+            status:
+              $ref: '#/components/schemas/CustomerStatus'
+            created_at:
+              type: string
+              format: date-time
+              readOnly: true
+        - $ref: '#/components/schemas/CustomerCreate'
+
+    AppointmentStatus:
+      type: string
+      description: |
+        Ciclo de vida de una cita:
+        `pending → confirmed → waiting → in_progress → completed`;
+        estados terminales alternativos: `cancelled`, `no_show`, `rescheduled`.
+      enum: [pending, confirmed, waiting, in_progress, completed, cancelled, no_show, rescheduled]
+
+    PaymentStatus:
+      type: string
+      enum: [unpaid, partial, paid, refunded]
+
+    Cancellation:
+      type: object
+      required: [reason, cancelled_at]
+      properties:
+        reason:
+          type: string
+        cancelled_at:
+          type: string
+          format: date-time
+
+    CancellationCreate:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+
+    AppointmentCreate:
+      type: object
+      required: [customer_id, service_id, start_at]
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        service_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+          description: Opcional; si se omite el proveedor asigna un profesional disponible.
+        branch_id:
+          type: string
+          format: uuid
+          description: Opcional si la organización tiene una sola sucursal.
+        start_at:
+          type: string
+          format: date-time
+          description: Inicio de la cita con zona horaria.
+        notes:
+          type: string
+          maxLength: 1000
+
+    AppointmentUpdate:
+      type: object
+      description: Al menos un campo es obligatorio.
+      minProperties: 1
+      properties:
+        start_at:
+          type: string
+          format: date-time
+        employee_id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 1000
+
+    Appointment:
+      type: object
+      required:
+        - id
+        - customer_id
+        - service_id
+        - employee_id
+        - branch_id
+        - start_at
+        - end_at
+        - duration_minutes
+        - status
+        - payment_status
+        - price
+        - created_at
+        - updated_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        customer_id:
+          type: string
+          format: uuid
+        service_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+          readOnly: true
+        duration_minutes:
+          type: integer
+          minimum: 1
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/AppointmentStatus'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        price:
+          $ref: '#/components/schemas/Money'
+        notes:
+          type: string
+        cancellation:
+          allOf:
+            - $ref: '#/components/schemas/Cancellation'
+          nullable: true
+          description: Presente solo si la cita fue cancelada.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    AppointmentPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [results]
+          properties:
+            results:
+              type: array
+              items:
+                $ref: '#/components/schemas/Appointment'
+
+    Error:
+      type: object
+      description: Modelo común para todos los errores de la API.
+      required: [code, message, request_id]
+      properties:
+        code:
+          type: string
+          description: Código estable y legible por máquina (`recurso.motivo`). El consumidor programa contra este campo, no contra `message`.
+          example: appointment.slot_unavailable
+        message:
+          type: string
+          description: Descripción legible para humanos. Puede cambiar de redacción sin aviso.
+        details:
+          type: object
+          additionalProperties: true
+          description: Información adicional estructurada (campos inválidos, valores en conflicto).
+        request_id:
+          type: string
+          format: uuid
+          description: Identificador de correlación para soporte; igual a la cabecera `X-Request-Id`.
+
+    FieldError:
+      type: object
+      required: [field, issue]
+      properties:
+        field:
+          type: string
+          description: Ruta del campo inválido (notación de punto para anidados).
+          example: start_at
+        issue:
+          type: string
+          description: Qué regla de formato incumple.
+          example: Debe ser una fecha-hora RFC 3339 con zona horaria.
+
+    ValidationError:
+      description: Error 400; `details.fields` enumera todos los campos inválidos de una vez.
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          required: [details]
+          properties:
+            details:
+              type: object
+              required: [fields]
+              properties:
+                fields:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/FieldError'
+
+  examples:
+    SlotUnavailableError:
+      summary: Horario ocupado por otra cita
+      value:
+        code: appointment.slot_unavailable
+        message: El horario seleccionado ya no está disponible.
+        details:
+          employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+          start_at: '2026-11-10T09:00:00-05:00'
+        request_id: 8e2a6c4d-1f3b-4a5c-9d7e-0b1c2d3e4f5a
+    InvalidStateError:
+      summary: La cita está en un estado terminal
+      value:
+        code: appointment.invalid_state_transition
+        message: No se puede modificar una cita en estado completed.
+        details:
+          current_status: completed
+        request_id: 5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b
+    IdempotencyReusedError:
+      summary: Idempotency-Key reutilizada con otro body
+      value:
+        code: idempotency.key_reused
+        message: La clave de idempotencia ya se usó con una solicitud distinta.
+        details:
+          idempotency_key: 0b7e3f1a-9c2d-4e8b-a6f5-1d3c5e7a9b2f
+        request_id: 6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9d
+    PendingAppointment:
+      summary: Cita recién creada
+      value:
+        id: 9d8c7b6a-5f4e-4d3c-2b1a-0f9e8d7c6b5a
+        customer_id: 5e4d3c2b-1a09-4f8e-9d7c-6b5a4e3d2c1b
+        service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+        employee_id: 3f9a1d22-6c4b-4e8f-b0a1-5d6e7f8a9b01
+        branch_id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+        start_at: '2026-11-10T09:00:00-05:00'
+        end_at: '2026-11-10T09:30:00-05:00'
+        duration_minutes: 30
+        status: pending
+        payment_status: unpaid
+        price: { amount: '25.00', currency: USD }
+        notes: Primera consulta, trae exámenes previos.
+        cancellation: null
+        created_at: '2026-10-29T15:10:00Z'
+        updated_at: '2026-10-29T15:10:00Z'
+
+  responses:
+    BadRequest:
+      description: La solicitud tiene formato o tipos inválidos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
+          example:
+            code: request.validation_failed
+            message: Uno o más campos son inválidos.
+            details:
+              fields:
+                - field: first_name
+                  issue: Campo obligatorio.
+                - field: email
+                  issue: Debe ser un correo electrónico válido.
+            request_id: 6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d
+    Unauthorized:
+      description: Credencial ausente, inválida o revocada.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: auth.invalid_credentials
+            message: La credencial de integración no es válida.
+            request_id: 1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e
+    NotFound:
+      description: El recurso no existe (o no pertenece a la organización de la credencial).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: resource.not_found
+            message: El recurso solicitado no existe.
+            details:
+              resource: appointment
+              id: 00000000-0000-4000-8000-000000000000
+            request_id: 3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f
+    InvalidStateConflict:
+      description: La cita está en un estado que no permite la operación.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalid_state_transition:
+              $ref: '#/components/examples/InvalidStateError'
+    BookingConflict:
+      description: |
+        Conflicto con el estado actual. Ante `slot_unavailable` el consumidor debe
+        volver a consultar `/availability`; ante `key_reused`, generar una clave nueva.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            slot_unavailable:
+              $ref: '#/components/examples/SlotUnavailableError'
+            idempotency_key_reused:
+              $ref: '#/components/examples/IdempotencyReusedError'
+    PreconditionFailed:
+      description: La cita cambió desde que el consumidor la leyó (`If-Match` no coincide).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: resource.version_mismatch
+            message: La cita fue modificada por otro sistema. Vuelva a consultarla antes de cambiarla.
+            details:
+              expected_etag: '"a3f9c1e7"'
+              current_etag: '"b81d04c2"'
+            request_id: 8b9c0d1e-2f3a-4b4c-8d5e-6f7a8b9c0d1f
+    BusinessRuleViolation:
+      description: La solicitud es válida en formato pero viola una regla de negocio; reintentarla igual no funcionará.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            outside_working_hours:
+              summary: Fuera de la jornada del profesional
+              value:
+                code: appointment.outside_working_hours
+                message: El profesional no atiende en el horario solicitado.
+                details:
+                  start_at: '2026-11-10T22:00:00-05:00'
+                request_id: 2d4f6a8c-0e1b-4c3d-9e5f-7a8b9c0d1e2f
+            in_the_past:
+              summary: Fecha pasada
+              value:
+                code: appointment.in_the_past
+                message: No se puede reservar en una fecha u hora que ya pasó.
+                details:
+                  start_at: '2026-01-15T09:00:00-05:00'
+                request_id: 3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6c
+            service_inactive:
+              summary: Servicio inactivo
+              value:
+                code: service.inactive
+                message: El servicio seleccionado no admite reservas en este momento.
+                details:
+                  service_id: 7b1e2c90-4f7a-4c43-9a0e-1f2d3c4b5a60
+                request_id: 0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3f
+    InternalError:
+      description: Falla inesperada del proveedor. No incluye detalles internos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: server.internal_error
+            message: Ocurrió un error inesperado. Intente nuevamente más tarde.
+            request_id: 7f8a9b0c-1d2e-4f3a-8b4c-5d6e7f8a9b0c
