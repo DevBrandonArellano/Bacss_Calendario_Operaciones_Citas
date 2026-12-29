@@ -68,4 +68,15 @@ class CurrentOrganizationMiddleware:
         user = getattr(request, "user", None)
         if user is not None and getattr(user, "is_authenticated", False):
             return getattr(user, "organization_id", None)
-        return None
+
+        return CurrentOrganizationMiddleware._resolve_public_api_organization_id(request)
+
+    @staticmethod
+    def _resolve_public_api_organization_id(request: HttpRequest) -> str | None:
+        from apps.integrations.authentication import resolve_public_credential
+
+        cached = resolve_public_credential(request)
+        if cached is None or isinstance(cached, Exception):
+            return None
+        principal, _credential = cached
+        return str(principal.organization_id)

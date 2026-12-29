@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.tasks",
     "apps.search",
     "apps.reports",
+    "apps.integrations",
     # módulos especializados por rubro (docs/module-system.md)
     "apps.modules.moto",
     "apps.modules.laboratory",
@@ -139,6 +140,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/min",
         "auth-sustained": "100/day",
+        "public_api": "60/min",
     },
 }
 
@@ -181,6 +183,10 @@ CELERY_BEAT_SCHEDULE = {
     "send-appointment-reminders": {
         "task": "notifications.send_appointment_reminders",
         "schedule": crontab(minute="*/10"),
+    },
+    "cleanup-expired-idempotency-keys": {
+        "task": "integrations.cleanup_expired_idempotency_keys",
+        "schedule": crontab(minute=0, hour="*/6"),
     },
 }
 
